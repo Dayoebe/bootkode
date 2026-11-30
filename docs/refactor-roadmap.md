@@ -1,5 +1,20 @@
 # Coherence implementation roadmap
 
+## Current priority reset — 30 November 2026
+
+| Priority | Work | Completion evidence |
+|---|---|---|
+| P0 | Patch the five current Symfony advisories within the supported Laravel 12 range | Unsuppressed locked Composer audit, focused compatibility tests, complete suite, build and remote CI |
+| P0 | Restore/reconcile the 65 removed regression-test files, beginning with financial integrity, publishing authorization, learning eligibility, notification delivery, marketplace/institution ownership, offline privacy and production readiness | Dedicated `_test` database; restored tests exercise current contracts without weakening assertions |
+| P0 | Remove or implement the non-persistent document settings/manual-backup surface | No simulated success; durable settings/revisions and an observable queued backup, or an honest unavailable state |
+| P1 | Establish an explicit authorization/ownership matrix and register policies where they are the chosen boundary | Direct route and Livewire request tests for role revocation, ownership forgery and cross-account IDs |
+| P1 | Decompose the largest Livewire/model/view hotspots behind characterization tests | Smaller domain actions/services, unchanged routes/data contracts, query and browser regressions |
+| P1 | Add editorial content revisions, diff/review/rollback and AI-draft provenance | Immutable revision records, human approval, authorization and rollback tests; never auto-publish |
+| P2 | Add a pre-publication quality and accessibility preflight | Real link/media/heading/alt/prerequisite findings with editor-controlled resolution |
+| P2 | Consolidate real operational readiness signals | Queue/scheduler/provider/webhook/backup status sourced from persisted evidence; no invented uptime or delivery claims |
+
+New feature work should not outrun the P0 release gates. The editorial revision and quality workflow is the recommended first product feature because it improves courses, lessons, blogs, pages, and AI-assisted authoring through one auditable boundary.
+
 ## Current implementation and release backlog — 27 October 2026
 
 This summary supersedes remaining-work statements in the dated history below.

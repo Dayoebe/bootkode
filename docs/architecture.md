@@ -29,6 +29,8 @@ Provider credentials remain in environment/configuration, never Livewire public 
 
 See `product-audit.md`, `design-system.md`, `refactor-roadmap.md` and `verification.md` for decisions and evidence.
 
+The authenticated course lesson workspace remains a focused variant of the dashboard shell, not a separate navigation island. It retains the role-filtered dashboard sidebar and mobile bottom navigation while adding its own course map and Previous/Next lesson controls. On desktop the standard sidebar owns the dashboard-shell offset; on smaller screens the lesson top bar and bottom navigation both provide an accessible route to the same off-canvas menu.
+
 ## AI form-assistance boundary
 
 `AiContentAssistantService` is the reusable server-side generation boundary for editorial forms. It accepts an authenticated editor, a whitelisted field definition, bounded current form context and optional instructions; requests strict JSON-schema output through the existing `AiManager`; and normalizes returned values to plain text, Markdown or bounded string lists according to that whitelist. Append requests send the bounded tail of existing content and explicitly request only new material. The service reserves and completes `AiUsageRecord` rows under the separate `content_assist` feature while per-minute throttling limits rapid retries. Prompts and generated content are not persisted in those records.
