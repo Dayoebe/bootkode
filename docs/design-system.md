@@ -30,6 +30,8 @@ Use the shared `ai-assist.button` beside, never inside, a field label. The share
 
 Provide skip links, visible focus, semantic landmarks, labelled icon controls and text alongside statuses. Respect reduced motion globally; remove ambient decorative animation. Mobile drawers must close on Escape and return focus. Tables scroll within an explicitly bounded container rather than causing page overflow. Grids collapse at Tailwind's established 640/768/1024/1280 breakpoints; verify 390/768/1024/1440 widths. Do not hide overflow merely to conceal a broken layout.
 
+Focused authenticated workspaces such as a course lesson may simplify the top bar, but must not remove the role-filtered dashboard navigation. Keep the standard desktop sidebar and mobile bottom navigation; the course map is a learning control, not a replacement for account-wide menus.
+
 Avoid gradients/glass/oversized cards as the default pattern. Do not override Tailwind color names by substring selectors. Migrate repeated patterns through shared classes/components rather than adding another layer of `!important` rules. Context-specific exam/certificate print layouts remain deliberate exceptions.
 
 ## Operational forms and previews

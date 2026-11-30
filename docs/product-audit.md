@@ -2,9 +2,21 @@
 
 Audit started 20 October 2026. This is a large existing product: 273 baseline routes, 86,450 lines of application PHP, seven dashboard roles, and multiple commercial and education domains. Static inspection establishes risks; only the verification report establishes tested behavior. Do not interpret this audit as production certification.
 
+## Audit refresh — 30 November 2026
+
+The current tree exposes **294 routes**, **114 models**, **210 Livewire components**, about **90,341 lines of application PHP**, and about **76,939 lines of Blade**. This refresh found the following current priorities:
+
+1. **Release security gate:** the unsuppressed locked Composer audit reports five Symfony advisories affecting `http-kernel`, `mailer`, and `routing`. npm reports zero moderate-or-higher vulnerabilities. Upgrade only within the supported Laravel 12 dependency set and rerun the complete gate.
+2. **Regression-coverage loss:** commit `b2f70ed8` removed 65 test files and 10,533 test lines. The current repository has only four test files and 29 test methods for 294 routes; payment, publishing, authorization, notification, offline, institution, marketplace, mentorship, dashboard, and production-readiness regressions are no longer represented in the checked-in suite. Restore and reconcile those behavior tests before treating a release as protected.
+3. **Truthful operations:** `Content/Partial/DocumentSettings` advertises versioning, persisted settings, backups, and a successful manual-backup action, but only mutates in-memory component arrays and dispatches no backup job. Hide these controls or implement durable settings, revision records, audited restore, and actual queued backups before exposing success messages.
+4. **Authorization consistency:** only four policies exist for 114 models; `CoursePolicy` is mostly deny-scaffold and is not explicitly registered by the current auth provider. Existing service/component guards remain important, but sensitive domains need a documented ability/ownership map plus regression tests rather than menu-only confidence.
+5. **Maintainability hotspots:** `ResumeBuilder` (1,229 lines), `CourseView` (1,140), `User` (1,106), `DashboardSearchService` (929), and several 800–1,400-line Blade files combine too many responsibilities. Decompose them behind characterization tests and stable services/components, not by line count alone.
+
+The strongest next product improvement is a real editorial revision workflow for course, lesson, blog, page, and AI-assisted content: immutable draft revisions, author/reviewer identity, diff preview, approval notes, and explicit rollback. It directly improves the new AI drafting experience while keeping publication human-controlled. Follow it with a content-quality preflight (heading structure, broken links, missing alt text, unsupported claims, lesson prerequisites, and mobile preview) and an operations readiness centre driven only by real queue, scheduler, provider, backup, and webhook evidence.
+
 ## Current status
 
-The current consolidated backlog is in [refactor-roadmap.md](refactor-roadmap.md). Course Content Studio and Groq connectivity have later recorded implementation/live acceptance, Q&A/peer participation is implemented for new versioned topics, and community replies/saved job alerts now have actual private portal delivery with optional queued email. Learning result/review/reminder/achievement delivery, clean-checkout CI and the premium app repository work are implemented; current Composer and npm audits are clear. Dated findings below retain audit history; they do not override those later deliveries. No whole-product or production certification is implied.
+The current consolidated backlog is in [refactor-roadmap.md](refactor-roadmap.md). Course Content Studio and Groq connectivity have later recorded implementation/live acceptance, Q&A/peer participation is implemented for new versioned topics, and community replies/saved job alerts now have actual private portal delivery with optional queued email. Learning result/review/reminder/achievement delivery and the premium app repository work are implemented. The 30 November refresh above supersedes older dependency and test-suite claims: npm is currently clear, while Composer has five advisories and the checked-in regression suite has been substantially reduced. Dated findings below retain audit history; they do not override that current refresh. No whole-product or production certification is implied.
 
 ## Baseline and safety
 

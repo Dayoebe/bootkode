@@ -1091,3 +1091,13 @@ The complete current suite passes **25 tests / 111 assertions** on the same dedi
 The unsuppressed locked Composer audit still reports **5 advisories affecting 3 Symfony packages** (`http-kernel` 7.4.23, `mailer` 7.4.22 and `routing` 7.4.23). This viewer did not alter Composer packages, and the advisories remain a release gate rather than being ignored or represented as green.
 
 These checks do not certify screen-reader output, physical devices, production object storage/proxy range behavior, very large real-world documents, external media embedded inside presentations, or production field performance. Legacy DOC/RTF/PPT/XLS intentionally remain download-only.
+
+## Lesson global-menu restoration and audit refresh — 30 November 2026
+
+The focused course workspace suite passes **7 tests / 36 assertions** on `bootkode_deployment_test`. Its enrolled-workspace contract now verifies the shared dashboard-navigation container, mobile dashboard navigation and the learning-topbar menu trigger while retaining enrollment denial, lesson selection, Previous/Next dispatch, honest empty content, private notes/bookmarks and document overlays.
+
+Authenticated Chrome passed at **390/768/1024/1440px** with a temporary learner, course and two lessons only in the dedicated test database. At 390/768px the standard bottom navigation was visible, the learning-topbar menu opened the shared sidebar, Escape closed it and focus returned to the trigger. At 1024/1440px the sidebar remained visible and ended before the lesson heading, so it did not cover content. Every width retained one visible h1, the explicit Next Lesson action, exact document/viewport width, and no browser exception or local HTTP 5xx. The fixture and temporary server were removed afterward.
+
+Static audit evidence is recorded in `product-audit.md`: 294 routes, 114 models, 210 Livewire components, four current test files/29 test methods after 65 test files were removed, five locked Composer advisories across three Symfony packages, zero npm vulnerabilities, sparse policy coverage, non-persistent document operations, and the largest PHP/Blade maintenance hotspots. This is broad static inspection plus focused lesson verification, not whole-product browser, provider, infrastructure, penetration-test or production certification.
+
+The complete **current checked-in** suite passes **29 tests / 131 assertions** in 39.64 seconds. Blade compilation, PHP syntax and diff checks pass. `npm run build` passes in 23.46 seconds with the existing nonfatal PostCSS missing-`from` warning and large optional viewer chunks. Passing this reduced suite does not replace the 65 removed regression files or clear the Composer release gate.

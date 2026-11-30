@@ -131,11 +131,9 @@
     @endif
 
     <div class="min-h-screen bg-themed-primary">
-        @unless($isLearningWorkspace)
-            <div id="dashboard-navigation" x-trap.inert.noscroll.noreturn="sidebarOpen">
-                @livewire('dashboard-sidebar')
-            </div>
-        @endunless
+        <div id="dashboard-navigation" x-trap.inert.noscroll.noreturn="sidebarOpen">
+            @livewire('dashboard-sidebar')
+        </div>
 
         <div
             x-show="sidebarOpen"
@@ -146,12 +144,22 @@
         ></div>
 
         <div
-            class="{{ $isLearningWorkspace ? 'bk-learning-shell' : 'bk-dashboard-shell' }} flex min-h-screen min-w-0 flex-col"
+            class="bk-dashboard-shell {{ $isLearningWorkspace ? 'bk-learning-shell' : '' }} flex min-h-screen min-w-0 flex-col"
         >
             @if($isLearningWorkspace)
                 <header class="bk-learning-topbar">
                     <div class="flex min-h-16 items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
                         <div class="flex min-w-0 items-center gap-3">
+                            <button
+                                type="button"
+                                @click="toggleSidebar($event)"
+                                :aria-expanded="sidebarOpen.toString()"
+                                aria-controls="dashboard-navigation"
+                                class="bk-topbar-icon-button lg:hidden"
+                                aria-label="Open navigation"
+                            >
+                                <i class="fas fa-bars" aria-hidden="true"></i>
+                            </button>
                             <a href="{{ route('student.enrolled-courses') }}" wire:navigate
                                 class="bk-topbar-icon-button" aria-label="Back to my learning">
                                 <i class="fas fa-arrow-left" aria-hidden="true"></i>
@@ -195,9 +203,7 @@
                 </div>
             </main>
 
-            @unless (request()->routeIs('course.view'))
-                <x-mobile-bottom-nav />
-            @endunless
+            <x-mobile-bottom-nav />
         </div>
     </div>
 
