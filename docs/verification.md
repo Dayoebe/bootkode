@@ -1101,3 +1101,11 @@ Authenticated Chrome passed at **390/768/1024/1440px** with a temporary learner,
 Static audit evidence is recorded in `product-audit.md`: 294 routes, 114 models, 210 Livewire components, four current test files/29 test methods after 65 test files were removed, five locked Composer advisories across three Symfony packages, zero npm vulnerabilities, sparse policy coverage, non-persistent document operations, and the largest PHP/Blade maintenance hotspots. This is broad static inspection plus focused lesson verification, not whole-product browser, provider, infrastructure, penetration-test or production certification.
 
 The complete **current checked-in** suite passes **29 tests / 131 assertions** in 39.64 seconds. Blade compilation, PHP syntax and diff checks pass. `npm run build` passes in 23.46 seconds with the existing nonfatal PostCSS missing-`from` warning and large optional viewer chunks. Passing this reduced suite does not replace the 65 removed regression files or clear the Composer release gate.
+
+## Symfony security patch — 1 December 2026
+
+The isolated `fix/symfony-security-patches` branch updates only the affected Symfony family and required lockstep packages within the existing Laravel 12.73.0 and PHP 8.2.12 platform boundary: `http-foundation` and `http-kernel` to **7.4.25**, and `mailer`, `mime`, `routing` and `var-dumper` to **7.4.24**. No advisory ignore, security-policy change, framework major upgrade or application-source change is included.
+
+The unsuppressed locked Composer audit reports **zero advisories**. `composer validate --strict --no-check-publish`, PHP 8.2 `composer check-platform-reqs` and `npm audit --audit-level=moderate` pass. The complete current checked-in suite passes **29 tests / 131 assertions** in **36.65 seconds** on the guarded `_test` database. Production asset build, Blade compilation, route cache build/clear and `git diff --check` pass; the existing nonfatal PostCSS missing-`from` warning and large optional viewer chunks remain.
+
+This clears the locally reproducible dependency finding but does not restore the 65 removed regression files or certify production. The patch still requires review and green remote application/dependency CI for its exact commit before the release gate is closed on `main`.
