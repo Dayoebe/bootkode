@@ -77,6 +77,9 @@ class CourseView extends Component
 
     public array $offlineContentTypes = OfflineLearningPackService::DEFAULT_TYPES;
 
+    #[\Livewire\Attributes\Locked]
+    public ?DownloadableContent $offlinePack = null;
+
     public function mount($course)
     {
         $this->sectionCompletionThreshold = (int) config('course.section_completion_threshold', 80);
@@ -118,23 +121,16 @@ class CourseView extends Component
 
     protected function loadOfflinePackPreferences(): void
     {
-        $pack = DownloadableContent::where('user_id', Auth::id())
+        $this->offlinePack = DownloadableContent::where('user_id', Auth::id())
             ->where('course_id', $this->course->id)
             ->first();
 
-        if (! $pack) {
+        if (! $this->offlinePack) {
             return;
         }
 
-        $this->offlineStorageLimitMb = max(50, (int) ($pack->storage_limit_mb ?: 500));
-        $this->offlineContentTypes = $pack->content_types ?: OfflineLearningPackService::DEFAULT_TYPES;
-    }
-
-    public function getOfflinePackProperty(): ?DownloadableContent
-    {
-        return DownloadableContent::where('user_id', Auth::id())
-            ->where('course_id', $this->course->id)
-            ->first();
+        $this->offlineStorageLimitMb = max(50, (int) ($this->offlinePack->storage_limit_mb ?: 500));
+        $this->offlineContentTypes = $this->offlinePack->content_types ?: OfflineLearningPackService::DEFAULT_TYPES;
     }
 
     public function estimateOfflinePackSizeMb(): float
@@ -188,6 +184,10 @@ class CourseView extends Component
 
     private function ensureCourseEnrollment(): bool
     {
+        if ($this->course->relationLoaded('enrollments') && $this->course->enrollments->isNotEmpty()) {
+            return true;
+        }
+
         if (CourseEnrollment::where('course_id', $this->course->id)->where('user_id', Auth::id())->exists()) {
             return true;
         }

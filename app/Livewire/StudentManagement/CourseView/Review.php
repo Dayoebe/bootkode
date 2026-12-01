@@ -90,7 +90,16 @@ class Review extends Component
     public function canReview()
     {
         $user = Auth::user()?->fresh();
-        return $user && $user->is_active && $user->email_verified_at && $user->enrollments()->where('course_id', $this->course->id)->exists();
+        $hasLoadedEnrollment = $user
+            && $this->course->relationLoaded('enrollments')
+            && $this->course->enrollments->contains(
+                fn ($enrollment) => (int) $enrollment->user_id === (int) $user->id
+            );
+
+        return $user
+            && $user->is_active
+            && $user->email_verified_at
+            && ($hasLoadedEnrollment || $user->enrollments()->where('course_id', $this->course->id)->exists());
     }
 
     public function submitReview()

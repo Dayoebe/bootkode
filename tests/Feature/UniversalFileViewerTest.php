@@ -147,12 +147,15 @@ class UniversalFileViewerTest extends TestCase
         $owner = User::factory()->create();
         $other = User::factory()->create();
         $fileId = (string) Str::uuid();
-        $path = 'private/assessment-submissions/1/10/'.$fileId.'.txt';
-        Storage::disk('local')->put($path, 'private draft answer');
         $session = LearningSession::create([
             'user_id' => $owner->id,
             'activity_type' => 'assessment',
             'started_at' => now(),
+            'metadata' => [],
+        ]);
+        $path = 'private/assessment-submissions/'.$session->id.'/10/'.$fileId.'.txt';
+        Storage::disk('local')->put($path, 'private draft answer');
+        $session->update([
             'metadata' => ['submission_files' => [10 => [[
                 'id' => $fileId, 'path' => $path, 'name' => 'answer.txt', 'size' => 20,
                 'sha256' => hash_file('sha256', Storage::disk('local')->path($path)),

@@ -34,8 +34,14 @@ class CourseProgressSidebar extends Component
     public function boot(): void
     {
         if ($this->course instanceof Course) {
+            $hasLoadedEnrollment = $this->course->relationLoaded('enrollments')
+                && $this->course->enrollments->contains(
+                    fn ($enrollment) => (int) $enrollment->user_id === (int) Auth::id()
+                );
+
             abort_unless(
-                Auth::user()->enrollments()->where('course_id', $this->course->id)->exists()
+                $hasLoadedEnrollment
+                || Auth::user()->enrollments()->where('course_id', $this->course->id)->exists()
                 || Auth::user()->courses()->where('courses.id', $this->course->id)->exists(),
                 403
             );

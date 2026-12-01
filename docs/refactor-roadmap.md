@@ -5,7 +5,7 @@
 | Priority | Work | Completion evidence |
 |---|---|---|
 | P0 | Land the locally verified Symfony security patch and obtain green remote CI | Zero-advisory unsuppressed locked Composer audit, current checked-in suite, build and remote CI for the exact patch SHA |
-| P0 | Restore/reconcile the 65 removed regression-test files, beginning with financial integrity, publishing authorization, learning eligibility, notification delivery, marketplace/institution ownership, offline privacy and production readiness | Dedicated `_test` database; restored tests exercise current contracts without weakening assertions |
+| P0 | Reconcile the five removed browser harness files after restoring all 58 deleted Feature/Unit tests and the required fixture | Keep loopback and `_test` guards; create self-contained synthetic fixtures, update current UI contracts, execute at 390/768/1024/1440px and retain truthful failure evidence |
 | P0 | Remove or implement the non-persistent document settings/manual-backup surface | No simulated success; durable settings/revisions and an observable queued backup, or an honest unavailable state |
 | P1 | Establish an explicit authorization/ownership matrix and register policies where they are the chosen boundary | Direct route and Livewire request tests for role revocation, ownership forgery and cross-account IDs |
 | P1 | Decompose the largest Livewire/model/view hotspots behind characterization tests | Smaller domain actions/services, unchanged routes/data contracts, query and browser regressions |
