@@ -2,24 +2,25 @@
 
 namespace App\Livewire\Career;
 
-use Livewire\Component;
-use Livewire\WithPagination;
-use App\Models\Mentorship\MockInterview;
 use App\Models\Core\User;
 use App\Models\Mentorship\InterviewQuestion;
 use App\Models\Mentorship\InterviewQuestionSet;
+use App\Models\Mentorship\MockInterview;
+use App\Services\Authorization\EnterpriseAccessMatrix;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Cache;
-use Livewire\Attributes\Layout;
+use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Layout;
 use Livewire\Attributes\On;
+use Livewire\Component;
+use Livewire\WithPagination;
 
 #[Layout('layouts.dashboard', [
     'title' => 'Mock Interviews Management',
     'description' => 'Manage mock interviews, questions, and analytics',
     'icon' => 'fas fa-microphone-alt',
-    'active' => 'admin.mock-interviews'
+    'active' => 'admin.mock-interviews',
 ])]
 class AdminMockInterview extends Component
 {
@@ -28,127 +29,159 @@ class AdminMockInterview extends Component
     // ============================================
     // AUTHORIZATION CHECK
     // ============================================
-    
+
     public function boot()
     {
-        // Only allow instructors, academy admins, and super admins
-        if (!$this->canManageInterviews()) {
-            abort(403, 'Unauthorized. Only instructors and administrators can manage mock interviews.');
-        }
+        app(EnterpriseAccessMatrix::class)->authorize(
+            Auth::user(),
+            EnterpriseAccessMatrix::INTERVIEW_ADMINISTRATION,
+        );
     }
 
     public function mount()
     {
         $this->loadAvailableQuestions();
     }
-    
+
     private function canManageInterviews(): bool
     {
-        return Auth::user()->hasRole([
-            'super_admin',
-            'academy_admin', 
-            'instructor',
-            'content_editor'
-        ]);
+        return app(EnterpriseAccessMatrix::class)->allows(
+            Auth::user(),
+            EnterpriseAccessMatrix::INTERVIEW_ADMINISTRATION,
+        );
     }
 
     // ============================================
     // CORE PROPERTIES
     // ============================================
-    
+
     public $activeTab = 'overview';
+
     public $selectedInterview = null;
-    
+
     // ============================================
     // FILTERS - INTERVIEWS
     // ============================================
-    
+
     public $searchTerm = '';
+
     public $filterType = '';
+
     public $filterStatus = '';
+
     public $filterDifficulty = '';
+
     public $filterDateRange = '';
+
     public $sortBy = 'created_at';
+
     public $sortDirection = 'desc';
+
     public $perPage = 15;
-    
+
     // ============================================
     // FILTERS - QUESTIONS
     // ============================================
-    
+
     public $questionSearch = '';
+
     public $questionFilterType = '';
+
     public $questionFilterDifficulty = '';
+
     public $questionFilterStatus = '';
-    
+
     // ============================================
     // QUESTION CRUD PROPERTIES
     // ============================================
-    
+
     public $showCreateQuestionModal = false;
+
     public $editingQuestionId = null;
+
     public $question = '';
+
     public $type = 'technical';
+
     public $difficulty_level = 'intermediate';
+
     public $answer_type = 'text';
+
     public $correct_answer = '';
+
     public $keywords = '';
+
     public $max_points = 10;
+
     public $time_limit = 300;
+
     public $category = '';
+
     public $industry = '';
+
     public $job_role = '';
-    
+
     // ============================================
     // QUESTION SET CRUD PROPERTIES
     // ============================================
-    
+
     public $showCreateSetModal = false;
+
     public $editingSetId = null;
+
     public $name = '';
+
     public $description = '';
+
     public $setType = 'technical';
+
     public $setDifficulty = 'intermediate';
+
     public $estimated_duration = 60;
+
     public $selectedQuestions = [];
+
     public $availableQuestions = [];
-    
+
     // ============================================
     // BULK ACTIONS
     // ============================================
-    
+
     public $selectedInterviews = [];
+
     public $bulkAction = '';
-    
+
     // ============================================
     // ANALYTICS
     // ============================================
-    
+
     public $analyticsDateRange = '30';
-    
+
     // ============================================
     // UI STATE
     // ============================================
-    
+
     public $showUserModal = false;
+
     public $selectedUser = null;
+
     public $showInterviewDetailsModal = false;
 
     // ============================================
     // QUERY STRING
     // ============================================
-    
+
     protected $queryString = [
         'searchTerm' => ['except' => ''],
         'filterType' => ['except' => ''],
         'filterStatus' => ['except' => ''],
-        'activeTab' => ['except' => 'overview']
+        'activeTab' => ['except' => 'overview'],
     ];
 
     // ============================================
     // VALIDATION RULES
     // ============================================
-    
+
     protected $rules = [
         'question' => 'required|string|min:10',
         'type' => 'required|in:technical,behavioral,case_study,system_design,coding,hr',
@@ -180,7 +213,7 @@ class AdminMockInterview extends Component
         if (in_array($propertyName, ['searchTerm', 'filterType', 'filterStatus', 'filterDifficulty', 'filterDateRange', 'sortBy', 'sortDirection'])) {
             $this->resetPage();
         }
-        
+
         if (in_array($propertyName, ['questionSearch', 'questionFilterType', 'questionFilterDifficulty', 'questionFilterStatus'])) {
             $this->resetPage();
         }
@@ -189,7 +222,7 @@ class AdminMockInterview extends Component
     // ============================================
     // COMPUTED PROPERTIES - STATISTICS
     // ============================================
-    
+
     #[Computed]
     public function statistics()
     {
@@ -228,7 +261,7 @@ class AdminMockInterview extends Component
     // ============================================
     // COMPUTED PROPERTIES - INTERVIEWS
     // ============================================
-    
+
     #[Computed]
     public function interviews()
     {
@@ -236,11 +269,11 @@ class AdminMockInterview extends Component
 
         if ($this->searchTerm) {
             $query->where(function ($q) {
-                $q->where('title', 'like', '%' . $this->searchTerm . '%')
-                    ->orWhere('description', 'like', '%' . $this->searchTerm . '%')
+                $q->where('title', 'like', '%'.$this->searchTerm.'%')
+                    ->orWhere('description', 'like', '%'.$this->searchTerm.'%')
                     ->orWhereHas('user', function ($userQuery) {
-                        $userQuery->where('name', 'like', '%' . $this->searchTerm . '%')
-                            ->orWhere('email', 'like', '%' . $this->searchTerm . '%');
+                        $userQuery->where('name', 'like', '%'.$this->searchTerm.'%')
+                            ->orWhere('email', 'like', '%'.$this->searchTerm.'%');
                     });
             });
         }
@@ -270,18 +303,18 @@ class AdminMockInterview extends Component
     // ============================================
     // COMPUTED PROPERTIES - QUESTIONS
     // ============================================
-    
+
     #[Computed]
     public function questions()
     {
-        if (!class_exists(InterviewQuestion::class)) {
+        if (! class_exists(InterviewQuestion::class)) {
             return collect();
         }
 
         $query = InterviewQuestion::with('creator');
 
         if ($this->questionSearch) {
-            $query->where('question', 'like', '%' . $this->questionSearch . '%');
+            $query->where('question', 'like', '%'.$this->questionSearch.'%');
         }
 
         if ($this->questionFilterType) {
@@ -308,7 +341,7 @@ class AdminMockInterview extends Component
     #[Computed]
     public function questionSets()
     {
-        if (!class_exists(InterviewQuestionSet::class)) {
+        if (! class_exists(InterviewQuestionSet::class)) {
             return collect();
         }
 
@@ -320,7 +353,7 @@ class AdminMockInterview extends Component
     // ============================================
     // COMPUTED PROPERTIES - USERS & ANALYTICS
     // ============================================
-    
+
     #[Computed]
     public function recentActivity()
     {
@@ -334,9 +367,9 @@ class AdminMockInterview extends Component
     public function topUsers()
     {
         return User::withCount([
-                'mockInterviews',
-                'mockInterviews as completed_interviews_count' => fn ($query) => $query->where('status', 'completed'),
-            ])
+            'mockInterviews',
+            'mockInterviews as completed_interviews_count' => fn ($query) => $query->where('status', 'completed'),
+        ])
             ->withAvg(['mockInterviews as recorded_interview_score' => fn ($query) => $query->where('status', 'completed')], 'overall_score')
             ->orderByDesc('mock_interviews_count')
             ->limit(20)
@@ -367,22 +400,23 @@ class AdminMockInterview extends Component
     {
         $thisWeek = MockInterview::whereBetween('created_at', [now()->startOfWeek(), now()->endOfWeek()])->count();
         $lastWeek = MockInterview::whereBetween('created_at', [now()->subWeek()->startOfWeek(), now()->subWeek()->endOfWeek()])->count();
-        
+
         return $lastWeek > 0 ? round((($thisWeek - $lastWeek) / $lastWeek) * 100, 1) : 0;
     }
 
     // ============================================
     // QUESTION MANAGEMENT METHODS
     // ============================================
-    
+
     public function createQuestion()
     {
         // Double-check authorization
-        if (!$this->canManageInterviews()) {
+        if (! $this->canManageInterviews()) {
             session()->flash('error', 'Unauthorized action.');
+
             return;
         }
-        
+
         $this->validate();
 
         try {
@@ -410,17 +444,18 @@ class AdminMockInterview extends Component
             $this->resetQuestionForm();
             $this->loadAvailableQuestions();
         } catch (\Exception $e) {
-            session()->flash('error', 'Failed to create question: ' . $e->getMessage());
+            session()->flash('error', 'Failed to create question: '.$e->getMessage());
         }
     }
 
     public function editQuestion($questionId)
     {
-        if (!$this->canManageInterviews()) {
+        if (! $this->canManageInterviews()) {
             session()->flash('error', 'Unauthorized action.');
+
             return;
         }
-        
+
         $question = InterviewQuestion::findOrFail($questionId);
 
         $this->editingQuestionId = $question->id;
@@ -438,14 +473,15 @@ class AdminMockInterview extends Component
 
         $this->showCreateQuestionModal = true;
     }
-    
+
     public function updateQuestion()
     {
-        if (!$this->canManageInterviews() || !$this->editingQuestionId) {
+        if (! $this->canManageInterviews() || ! $this->editingQuestionId) {
             session()->flash('error', 'Unauthorized action.');
+
             return;
         }
-        
+
         $this->validate();
 
         try {
@@ -471,48 +507,51 @@ class AdminMockInterview extends Component
             $this->resetQuestionForm();
             $this->loadAvailableQuestions();
         } catch (\Exception $e) {
-            session()->flash('error', 'Failed to update question: ' . $e->getMessage());
+            session()->flash('error', 'Failed to update question: '.$e->getMessage());
         }
     }
 
     public function deleteQuestion($questionId)
     {
-        if (!$this->canManageInterviews()) {
+        if (! $this->canManageInterviews()) {
             session()->flash('error', 'Unauthorized action.');
+
             return;
         }
-        
+
         $question = InterviewQuestion::findOrFail($questionId);
         $question->delete();
-        
+
         $this->clearCache();
         session()->flash('message', 'Question deleted successfully.');
     }
 
     public function approveQuestion($questionId)
     {
-        if (!Auth::user()->hasRole(['super_admin', 'academy_admin'])) {
+        if (! Auth::user()->hasRole(['super_admin', 'academy_admin'])) {
             session()->flash('error', 'Only administrators can approve questions.');
+
             return;
         }
-        
+
         $question = InterviewQuestion::findOrFail($questionId);
         $question->approve(Auth::id());
-        
+
         $this->clearCache();
         session()->flash('message', 'Question approved successfully.');
     }
 
     public function toggleQuestionStatus($questionId)
     {
-        if (!$this->canManageInterviews()) {
+        if (! $this->canManageInterviews()) {
             session()->flash('error', 'Unauthorized action.');
+
             return;
         }
-        
+
         $question = InterviewQuestion::findOrFail($questionId);
-        $question->update(['is_active' => !$question->is_active]);
-        
+        $question->update(['is_active' => ! $question->is_active]);
+
         $this->clearCache();
         session()->flash('message', 'Question status updated.');
     }
@@ -545,7 +584,7 @@ class AdminMockInterview extends Component
     // ============================================
     // QUESTION SET MANAGEMENT METHODS
     // ============================================
-    
+
     public function toggleQuestion($questionId)
     {
         if (in_array($questionId, $this->selectedQuestions)) {
@@ -557,11 +596,12 @@ class AdminMockInterview extends Component
 
     public function createSet()
     {
-        if (!$this->canManageInterviews()) {
+        if (! $this->canManageInterviews()) {
             session()->flash('error', 'Unauthorized action.');
+
             return;
         }
-        
+
         $this->validate([
             'name' => 'required|string|max:255',
             'setType' => 'required',
@@ -588,19 +628,20 @@ class AdminMockInterview extends Component
             session()->flash('message', 'Question set created successfully!');
             $this->resetSetForm();
         } catch (\Exception $e) {
-            session()->flash('error', 'Failed to create question set: ' . $e->getMessage());
+            session()->flash('error', 'Failed to create question set: '.$e->getMessage());
         }
     }
-    
+
     public function editQuestionSet($setId)
     {
-        if (!$this->canManageInterviews()) {
+        if (! $this->canManageInterviews()) {
             session()->flash('error', 'Unauthorized action.');
+
             return;
         }
-        
+
         $set = InterviewQuestionSet::with('questions')->findOrFail($setId);
-        
+
         $this->editingSetId = $set->id;
         $this->name = $set->name;
         $this->description = $set->description;
@@ -608,20 +649,21 @@ class AdminMockInterview extends Component
         $this->setDifficulty = $set->difficulty_level;
         $this->estimated_duration = $set->estimated_duration;
         $this->selectedQuestions = $set->questions->pluck('id')->toArray();
-        
+
         $this->showCreateSetModal = true;
     }
 
     public function deleteQuestionSet($setId)
     {
-        if (!$this->canManageInterviews()) {
+        if (! $this->canManageInterviews()) {
             session()->flash('error', 'Unauthorized action.');
+
             return;
         }
-        
+
         $set = InterviewQuestionSet::findOrFail($setId);
         $set->delete();
-        
+
         $this->clearCache();
         session()->flash('message', 'Question set deleted successfully.');
     }
@@ -636,14 +678,14 @@ class AdminMockInterview extends Component
             'setType',
             'setDifficulty',
             'estimated_duration',
-            'selectedQuestions'
+            'selectedQuestions',
         ]);
     }
 
     // ============================================
     // INTERVIEW MANAGEMENT METHODS
     // ============================================
-    
+
     #[On('interview-updated')]
     public function refreshInterviews()
     {
@@ -659,11 +701,12 @@ class AdminMockInterview extends Component
 
     public function deleteInterview($interviewId)
     {
-        if (!$this->canManageInterviews()) {
+        if (! $this->canManageInterviews()) {
             session()->flash('error', 'Unauthorized action.');
+
             return;
         }
-        
+
         $interview = MockInterview::find($interviewId);
 
         if ($interview) {
@@ -675,16 +718,17 @@ class AdminMockInterview extends Component
 
     public function generateAIFeedback($interviewId)
     {
-        if (!$this->canManageInterviews()) {
+        if (! $this->canManageInterviews()) {
             session()->flash('error', 'Unauthorized action.');
+
             return;
         }
-        
+
         $interview = MockInterview::find($interviewId);
 
         if ($interview && $interview->isCompleted()) {
             $feedback = $this->createAIFeedback($interview);
-            
+
             $interview->update([
                 'ai_feedback' => $feedback,
                 'improvement_suggestions' => $feedback['recommendations'] ?? [],
@@ -702,46 +746,46 @@ class AdminMockInterview extends Component
         $responses = $interview->user_responses ?? [];
         $questionCount = count($interview->questions ?? []);
         $responseCount = count($responses);
-        
+
         $completionRate = $questionCount > 0 ? ($responseCount / $questionCount) * 100 : 0;
-        
+
         $strengths = [];
         $improvements = [];
         $recommendations = [];
-        
+
         if ($completionRate >= 90) {
             $strengths[] = 'Excellent interview completion rate';
         } elseif ($completionRate < 70) {
             $improvements[] = 'Consider completing all interview questions';
             $recommendations[] = 'Practice time management to answer all questions';
         }
-        
+
         $avgResponseTime = collect($responses)->avg('response_time') ?? 0;
-        
+
         if ($avgResponseTime > 0 && $avgResponseTime < 120) {
             $strengths[] = 'Good response time management';
         } elseif ($avgResponseTime > 180) {
             $improvements[] = 'Response times could be improved';
             $recommendations[] = 'Practice answering questions more concisely';
         }
-        
+
         if (empty($strengths)) {
             $strengths[] = 'Participated in the interview process';
         }
-        
+
         if (empty($improvements)) {
             $improvements[] = 'Continue practicing to refine your skills';
         }
-        
+
         if (empty($recommendations)) {
             $recommendations[] = 'Keep practicing mock interviews regularly';
         }
-        
+
         $overallFeedback = 'Good performance overall.';
         if ($completionRate >= 90 && $avgResponseTime > 0 && $avgResponseTime < 150) {
             $overallFeedback = 'Excellent performance! You demonstrated strong preparation and effective communication.';
         }
-        
+
         return [
             'strengths' => array_unique($strengths),
             'areas_for_improvement' => array_unique($improvements),
@@ -754,7 +798,7 @@ class AdminMockInterview extends Component
     // ============================================
     // BULK ACTIONS
     // ============================================
-    
+
     public function toggleBulkSelect($interviewId)
     {
         if (in_array($interviewId, $this->selectedInterviews)) {
@@ -776,11 +820,12 @@ class AdminMockInterview extends Component
 
     public function executeBulkAction()
     {
-        if (!$this->canManageInterviews()) {
+        if (! $this->canManageInterviews()) {
             session()->flash('error', 'Unauthorized action.');
+
             return;
         }
-        
+
         if (empty($this->bulkAction) || empty($this->selectedInterviews)) {
             return;
         }
@@ -790,17 +835,19 @@ class AdminMockInterview extends Component
         switch ($this->bulkAction) {
             case 'delete':
                 $interviews->delete();
-                session()->flash('message', count($this->selectedInterviews) . ' interviews deleted.');
+                session()->flash('message', count($this->selectedInterviews).' interviews deleted.');
                 break;
 
             case 'generate_feedback':
                 $count = 0;
                 $limit = 10;
-                
+
                 foreach ($interviews->get() as $interview) {
-                    if ($count >= $limit) break;
-                    
-                    if ($interview->isCompleted() && !$interview->ai_feedback) {
+                    if ($count >= $limit) {
+                        break;
+                    }
+
+                    if ($interview->isCompleted() && ! $interview->ai_feedback) {
                         $feedback = $this->createAIFeedback($interview);
                         $interview->update([
                             'ai_feedback' => $feedback,
@@ -811,7 +858,7 @@ class AdminMockInterview extends Component
                         $count++;
                     }
                 }
-                
+
                 session()->flash('message', "AI feedback generated for {$count} interviews.");
                 break;
         }
@@ -823,10 +870,10 @@ class AdminMockInterview extends Component
     // ============================================
     // USER MANAGEMENT
     // ============================================
-    
+
     public function viewUser($userId)
     {
-        $this->selectedUser = User::with(['mockInterviews' => function($query) {
+        $this->selectedUser = User::with(['mockInterviews' => function ($query) {
             $query->latest()->limit(10);
         }])->find($userId);
 
@@ -838,7 +885,7 @@ class AdminMockInterview extends Component
     // ============================================
     // UTILITY METHODS
     // ============================================
-    
+
     private function clearCache()
     {
         Cache::forget('admin_mock_interview_stats_v2');
@@ -848,7 +895,7 @@ class AdminMockInterview extends Component
     // ============================================
     // RENDER
     // ============================================
-    
+
     public function render()
     {
         return view('livewire.career.admin-mock-interview');

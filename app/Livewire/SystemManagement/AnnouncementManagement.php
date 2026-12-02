@@ -2,27 +2,35 @@
 
 namespace App\Livewire\SystemManagement;
 
+use App\Livewire\Concerns\AuthorizesPlatformAdministration;
 use App\Models\Admin\Announcement;
 use App\Models\Core\User;
 use App\Models\Learning\Course;
 use App\Notifications\NewAnnouncementNotification;
 use Illuminate\Support\Facades\Auth;
+use Livewire\Attributes\Layout;
 use Livewire\Component;
 use Livewire\WithPagination;
-use Livewire\Attributes\Layout;
 
 #[Layout('layouts.dashboard', ['title' => 'Announcement Management', 'description' => 'Manage platform announcements', 'icon' => 'fas fa-bullhorn', 'active' => 'announcement.management'])]
 class AnnouncementManagement extends Component
 {
-    use WithPagination;
     use \App\Livewire\Concerns\InteractsWithAiContentAssistant;
+    use AuthorizesPlatformAdministration;
+    use WithPagination;
 
     public $title = '';
+
     public $content = '';
+
     public $course_id = null;
+
     public $status = 'draft';
+
     public $editId = null;
+
     public $search = '';
+
     public $statusFilter = 'all';
 
     protected $rules = [
@@ -64,8 +72,9 @@ class AnnouncementManagement extends Component
 
     public function saveAnnouncement()
     {
-        if (!Auth::user()->hasAnyRole(['super_admin', 'academy_admin'])) {
+        if (! Auth::user()->hasAnyRole(['super_admin', 'academy_admin'])) {
             $this->dispatch('notify', 'Unauthorized!', 'error');
+
             return;
         }
 
@@ -97,8 +106,8 @@ class AnnouncementManagement extends Component
                 $user->notify(new NewAnnouncementNotification($announcement));
             }
             $this->dispatchTo('notifications', 'notify', [
-                'message' => 'New announcement: ' . $announcement->title,
-                'type' => 'success'
+                'message' => 'New announcement: '.$announcement->title,
+                'type' => 'success',
             ]);
         }
 
@@ -109,8 +118,9 @@ class AnnouncementManagement extends Component
 
     public function editAnnouncement($announcementId)
     {
-        if (!Auth::user()->hasAnyRole(['super_admin', 'academy_admin'])) {
+        if (! Auth::user()->hasAnyRole(['super_admin', 'academy_admin'])) {
             $this->dispatch('notify', 'Unauthorized!', 'error');
+
             return;
         }
 
@@ -124,8 +134,9 @@ class AnnouncementManagement extends Component
 
     public function deleteAnnouncement($announcementId)
     {
-        if (!Auth::user()->hasAnyRole(['super_admin', 'academy_admin'])) {
+        if (! Auth::user()->hasAnyRole(['super_admin', 'academy_admin'])) {
             $this->dispatch('notify', 'Unauthorized!', 'error');
+
             return;
         }
 
@@ -138,8 +149,8 @@ class AnnouncementManagement extends Component
     public function render()
     {
         $announcements = Announcement::when($this->search, function ($query) {
-            $query->where('title', 'like', '%' . $this->search . '%')
-                  ->orWhere('content', 'like', '%' . $this->search . '%');
+            $query->where('title', 'like', '%'.$this->search.'%')
+                ->orWhere('content', 'like', '%'.$this->search.'%');
         })
             ->when($this->statusFilter !== 'all', function ($query) {
                 $query->where('status', $this->statusFilter);

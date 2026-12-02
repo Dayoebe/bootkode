@@ -2,8 +2,10 @@
 
 use App\Http\Controllers\CertificateVerificationController;
 use App\Http\Controllers\PageController;
+use App\Http\Middleware\RequireEnterpriseAbility;
 use App\Livewire\Affiliate;
 use App\Livewire\Content\ContentDocumentationCenter;
+use App\Services\Authorization\EnterpriseAccessMatrix;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -271,7 +273,8 @@ Route::middleware('auth')->group(function () {
 });
 Route::middleware('auth')->group(function () {
     Route::get('/interview/user', \App\Livewire\Career\UserMockInterview::class)->name('user.interview');
-    Route::get('/admin/interview', \App\Livewire\Career\AdminMockInterview::class)->name('admin.interview');
+    Route::get('/admin/interview', \App\Livewire\Career\AdminMockInterview::class)
+        ->middleware(['verified', RequireEnterpriseAbility::class.':'.EnterpriseAccessMatrix::INTERVIEW_ADMINISTRATION])->name('admin.interview');
     // Route::get('/admin/interview/questions', \App\Livewire\Career\AdminQuestionBank::class)->name('admin.interview.questions');
     // Route::get('/admin/interview/question-sets', \App\Livewire\Career\AdminQuestionSets::class)->name('admin.interview.question-sets');
     Route::get('/interview/{interview}/take', \App\Livewire\Career\StudentInterviewTaker::class)->name('interview.take');
@@ -307,12 +310,16 @@ Route::middleware(['auth', 'verified'])->prefix('dashboard')->name('')->group(fu
         return redirect()->route('profile.view', ['mode' => 'edit']);
     })->name('profile.edit');
     Route::get('/learning-analytics', \App\Livewire\Dashboard\LearningAnalyticsDashboard::class)->name('learning.analytics');
-    // User Management - Now available to all authenticated users
-    Route::get('/all-users', \App\Livewire\UserManagement\AllUser::class)->name('all-users');
-    Route::get('/roles-permissions', \App\Livewire\UserManagement\RolesPermissions::class)->name('roles-permissions');
-    Route::get('/pending-verifications', \App\Livewire\UserManagement\PendingVerifications::class)->name('pending-verifications');
-    Route::get('/user', \App\Livewire\UserManagement\UserManagement::class)->name('user-management');
-    Route::get('/user-activity', \App\Livewire\UserManagement\UserActivity::class)->name('user.activity');
+    Route::get('/all-users', \App\Livewire\UserManagement\AllUser::class)
+        ->middleware(RequireEnterpriseAbility::class.':'.EnterpriseAccessMatrix::USER_ADMINISTRATION)->name('all-users');
+    Route::get('/roles-permissions', \App\Livewire\UserManagement\RolesPermissions::class)
+        ->middleware(RequireEnterpriseAbility::class.':'.EnterpriseAccessMatrix::ROLE_ADMINISTRATION)->name('roles-permissions');
+    Route::get('/pending-verifications', \App\Livewire\UserManagement\PendingVerifications::class)
+        ->middleware(RequireEnterpriseAbility::class.':'.EnterpriseAccessMatrix::USER_ADMINISTRATION)->name('pending-verifications');
+    Route::get('/user', \App\Livewire\UserManagement\UserManagement::class)
+        ->middleware(RequireEnterpriseAbility::class.':'.EnterpriseAccessMatrix::USER_ADMINISTRATION)->name('user-management');
+    Route::get('/user-activity', \App\Livewire\UserManagement\UserActivity::class)
+        ->middleware(RequireEnterpriseAbility::class.':'.EnterpriseAccessMatrix::ROLE_ADMINISTRATION)->name('user.activity');
 });
 
 // =============================================================================
@@ -351,23 +358,33 @@ Route::post('/review-reminders/unsubscribe-all', [\App\Http\Controllers\ReviewRe
 
 Route::middleware(['auth', 'verified'])->group(function () {
     // Course Management
-    Route::get('/course-management/all-courses', \App\Livewire\CourseManagement\AllCourses::class)->name('all-course');
-    Route::get('/course-management/my-courses', \App\Livewire\CourseManagement\UserCourses::class)->name('my-course');
-    Route::get('/course-categories', \App\Livewire\CourseManagement\CourseCategories::class)->name('course-categories');
+    Route::get('/course-management/all-courses', \App\Livewire\CourseManagement\AllCourses::class)
+        ->middleware(RequireEnterpriseAbility::class.':'.EnterpriseAccessMatrix::COURSE_AUTHORING)->name('all-course');
+    Route::get('/course-management/my-courses', \App\Livewire\CourseManagement\UserCourses::class)
+        ->middleware(RequireEnterpriseAbility::class.':'.EnterpriseAccessMatrix::COURSE_AUTHORING)->name('my-course');
+    Route::get('/course-categories', \App\Livewire\CourseManagement\CourseCategories::class)
+        ->middleware(RequireEnterpriseAbility::class.':'.EnterpriseAccessMatrix::COURSE_QUALITY)->name('course-categories');
 });
 
 // Course CRUD Routes
 Route::middleware(['auth', 'verified'])->prefix('dashboard/courses')->name('')->group(function () {
     Route::get('/content-studio', \App\Livewire\CourseManagement\CourseContentStudio::class)
-        ->middleware(\App\Http\Middleware\CheckRole::class.':super_admin,academy_admin,instructor')
+        ->middleware(RequireEnterpriseAbility::class.':'.EnterpriseAccessMatrix::COURSE_AUTHORING)
         ->name('course-content.studio');
-    Route::get('/create', \App\Livewire\CourseManagement\CourseForm::class)->name('create.course');
-    Route::get('/{course}/edit', \App\Livewire\CourseManagement\EditCourse::class)->name('edit_course');
-    Route::get('/{course}/builder', \App\Livewire\CourseManagement\CourseBuilder::class)->name('course-builder');
-    Route::get('/reviews', \App\Livewire\CourseManagement\CourseReviews::class)->name('course-reviews');
-    Route::get('/quality-control', \App\Livewire\CourseManagement\CourseQualityControl::class)->name('course-quality.control');
-    Route::get('/{course}/preview', \App\Livewire\CourseManagement\CoursePreview::class)->name('courses.preview');
-    Route::get('/approvals', \App\Livewire\CourseManagement\CourseApprovals::class)->name('course-approvals');
+    Route::get('/create', \App\Livewire\CourseManagement\CourseForm::class)
+        ->middleware(RequireEnterpriseAbility::class.':'.EnterpriseAccessMatrix::COURSE_AUTHORING)->name('create.course');
+    Route::get('/{course}/edit', \App\Livewire\CourseManagement\EditCourse::class)
+        ->middleware(RequireEnterpriseAbility::class.':'.EnterpriseAccessMatrix::COURSE_AUTHORING)->name('edit_course');
+    Route::get('/{course}/builder', \App\Livewire\CourseManagement\CourseBuilder::class)
+        ->middleware(RequireEnterpriseAbility::class.':'.EnterpriseAccessMatrix::COURSE_AUTHORING)->name('course-builder');
+    Route::get('/reviews', \App\Livewire\CourseManagement\CourseReviews::class)
+        ->middleware(RequireEnterpriseAbility::class.':'.EnterpriseAccessMatrix::COURSE_AUTHORING)->name('course-reviews');
+    Route::get('/quality-control', \App\Livewire\CourseManagement\CourseQualityControl::class)
+        ->middleware(RequireEnterpriseAbility::class.':'.EnterpriseAccessMatrix::COURSE_QUALITY)->name('course-quality.control');
+    Route::get('/{course}/preview', \App\Livewire\CourseManagement\CoursePreview::class)
+        ->middleware(RequireEnterpriseAbility::class.':'.EnterpriseAccessMatrix::COURSE_AUTHORING)->name('courses.preview');
+    Route::get('/approvals', \App\Livewire\CourseManagement\CourseApprovals::class)
+        ->middleware(RequireEnterpriseAbility::class.':'.EnterpriseAccessMatrix::COURSE_APPROVAL)->name('course-approvals');
     Route::get('/available', \App\Livewire\CourseManagement\AvailableCourses::class)->name('courses.available');
 });
 
@@ -406,7 +423,8 @@ Route::middleware(['auth', 'verified'])->prefix('dashboard')->name('')->group(fu
 
     // Announcements
     Route::get('/announcements', \App\Livewire\SystemManagement\Announcements::class)->name('announcements');
-    Route::get('/announcement-management', \App\Livewire\SystemManagement\AnnouncementManagement::class)->name('announcement.management');
+    Route::get('/announcement-management', \App\Livewire\SystemManagement\AnnouncementManagement::class)
+        ->middleware(RequireEnterpriseAbility::class.':'.EnterpriseAccessMatrix::PLATFORM_ADMINISTRATION)->name('announcement.management');
 
     Route::get('/notification-preferences', \App\Livewire\SystemManagement\NotificationPreferences::class)->name('notification.preferences');
     Route::get('/privacy-settings', \App\Livewire\SystemManagement\PrivacySettings::class)->name('privacy.settings');

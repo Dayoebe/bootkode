@@ -3,6 +3,7 @@
 namespace App\Livewire\CourseManagement;
 
 use App\Models\Learning\Course;
+use App\Services\Authorization\EnterpriseAccessMatrix;
 use App\Services\CourseQualityService;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Layout;
@@ -20,8 +21,11 @@ class CourseQualityControl extends Component
     use WithPagination;
 
     public string $search = '';
+
     public string $statusFilter = 'all';
+
     public string $sortBy = 'lowest_score';
+
     public ?int $expandedCourseId = null;
 
     protected $queryString = [
@@ -31,7 +35,10 @@ class CourseQualityControl extends Component
 
     public function boot(): void
     {
-        abort_unless(Auth::user()?->hasAnyRole(['super_admin', 'academy_admin', 'content_editor']), 403);
+        app(EnterpriseAccessMatrix::class)->authorize(
+            Auth::user(),
+            EnterpriseAccessMatrix::COURSE_QUALITY,
+        );
     }
 
     public function updating($property): void
@@ -86,7 +93,10 @@ class CourseQualityControl extends Component
 
     public function approveIfReady(int $courseId): void
     {
-        abort_unless(Auth::user()?->hasAnyRole(['super_admin', 'academy_admin']), 403);
+        app(EnterpriseAccessMatrix::class)->authorize(
+            Auth::user(),
+            EnterpriseAccessMatrix::COURSE_APPROVAL,
+        );
 
         $course = Course::findOrFail($courseId);
 
@@ -103,6 +113,7 @@ class CourseQualityControl extends Component
         if (! $course->quality_approval_ready) {
             $this->dispatch('notify', 'Course still needs QA fixes before approval.', 'error');
             $this->expandedCourseId = $courseId;
+
             return;
         }
 
@@ -123,9 +134,9 @@ class CourseQualityControl extends Component
             ->withCount(['sections', 'allLessons as lessons_count', 'directAssessments as direct_assessments_count'])
             ->when($this->search !== '', function ($query) {
                 $query->where(function ($nested) {
-                    $nested->where('title', 'like', '%' . $this->search . '%')
-                        ->orWhere('description', 'like', '%' . $this->search . '%')
-                        ->orWhereHas('instructor', fn ($instructor) => $instructor->where('name', 'like', '%' . $this->search . '%'));
+                    $nested->where('title', 'like', '%'.$this->search.'%')
+                        ->orWhere('description', 'like', '%'.$this->search.'%')
+                        ->orWhereHas('instructor', fn ($instructor) => $instructor->where('name', 'like', '%'.$this->search.'%'));
                 });
             })
             ->when($this->statusFilter === 'pending', fn ($query) => $query->where('is_approved', false))

@@ -2,42 +2,54 @@
 
 namespace App\Livewire\UserManagement;
 
+use App\Livewire\Concerns\AuthorizesEnterpriseAbility;
 use App\Models\Core\User;
 use App\Notifications\VerifyEmailNotification;
+use App\Services\Authorization\EnterpriseAccessMatrix;
+use Illuminate\Support\Facades\Response;
+use Livewire\Attributes\Layout;
 use Livewire\Component;
 use Livewire\WithPagination;
-use Livewire\Attributes\Layout;
-use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Response;
 
 #[Layout('layouts.dashboard', ['title' => 'Pending Verifications', 'description' => 'Manage unverified user accounts', 'icon' => 'fas fa-user-clock', 'active' => 'pending-verifications'])]
 class PendingVerifications extends Component
 {
+    use AuthorizesEnterpriseAbility;
     use WithPagination;
-    public $createdAtStart = '';
-    public $createdAtEnd = '';
-    public $search = '';
-    public $sortField = 'name';
-    public $sortDirection = 'asc';
-    public $perPage = 20;
-    public $roleFilter = '';
-    public $selectedUsers = [];
-    public $selectedUserId = null;
-    public $exportFormat = 'csv';
 
-    public function mount()
+    protected function enterpriseAbility(): string
     {
-       
+        return EnterpriseAccessMatrix::USER_ADMINISTRATION;
     }
 
-    
-public function getRoleStats()
-{
-    return $this->getUsersQuery()
-        ->get()
-        ->groupBy('role')
-        ->map->count();
-}
+    public $createdAtStart = '';
+
+    public $createdAtEnd = '';
+
+    public $search = '';
+
+    public $sortField = 'name';
+
+    public $sortDirection = 'asc';
+
+    public $perPage = 20;
+
+    public $roleFilter = '';
+
+    public $selectedUsers = [];
+
+    public $selectedUserId = null;
+
+    public $exportFormat = 'csv';
+
+    public function getRoleStats()
+    {
+        return $this->getUsersQuery()
+            ->get()
+            ->groupBy('role')
+            ->map->count();
+    }
+
     public function sortBy($field)
     {
         if ($this->sortField === $field) {
@@ -53,7 +65,7 @@ public function getRoleStats()
         $user = User::findOrFail($userId);
         if (! $user->hasVerifiedEmail()) {
             $user->forceFill(['email_verified_at' => now()])->save();
-            $user->logCustomActivity("Email verified by admin", ['by' => auth()->user()->name]);
+            $user->logCustomActivity('Email verified by admin', ['by' => auth()->user()->name]);
             session()->flash('success', "User {$user->name} verified successfully.");
         }
     }
@@ -62,8 +74,8 @@ public function getRoleStats()
     {
         $user = User::findOrFail($userId);
         if (! $user->hasVerifiedEmail()) {
-            $user->notify(new VerifyEmailNotification());
-            $user->logCustomActivity("Verification reminder sent", ['by' => auth()->user()->name]);
+            $user->notify(new VerifyEmailNotification);
+            $user->logCustomActivity('Verification reminder sent', ['by' => auth()->user()->name]);
             session()->flash('success', "Verification reminder sent to {$user->name}.");
         }
     }
@@ -74,30 +86,32 @@ public function getRoleStats()
         $users = User::whereIn('id', $this->selectedUsers)
             ->whereNull('email_verified_at')
             ->get();
-    
+
         // Update them and log activity
         foreach ($users as $user) {
             $user->forceFill(['email_verified_at' => now()])->save();
-            $user->logCustomActivity("Email verified by bulk action", ['by' => auth()->user()->name]);
+            $user->logCustomActivity('Email verified by bulk action', ['by' => auth()->user()->name]);
         }
-    
+
         $this->selectedUsers = [];
         session()->flash('success', 'Selected users verified successfully.');
     }
-    public function bulkSendReminders()
-{
-    $users = User::whereIn('id', $this->selectedUsers)
-        ->whereNull('email_verified_at')
-        ->get();
 
-    foreach ($users as $user) {
-        $user->notify(new VerifyEmailNotification());
-        $user->logCustomActivity("Verification reminder sent by bulk action", ['by' => auth()->user()->name]);
+    public function bulkSendReminders()
+    {
+        $users = User::whereIn('id', $this->selectedUsers)
+            ->whereNull('email_verified_at')
+            ->get();
+
+        foreach ($users as $user) {
+            $user->notify(new VerifyEmailNotification);
+            $user->logCustomActivity('Verification reminder sent by bulk action', ['by' => auth()->user()->name]);
+        }
+
+        $this->selectedUsers = [];
+        session()->flash('success', 'Verification reminders sent to selected users.');
     }
 
-    $this->selectedUsers = [];
-    session()->flash('success', 'Verification reminders sent to selected users.');
-}
     public function openUserDetailsModal($userId)
     {
         $this->selectedUserId = $userId;
@@ -110,18 +124,19 @@ public function getRoleStats()
             ->whereNull('email_verified_at')
             ->with(['roles', 'enrollments'])
             ->when($this->search, fn ($query) => $query->where(fn ($q) => $q
-                ->where('name', 'like', '%' . $this->search . '%')
-                ->orWhere('email', 'like', '%' . $this->search . '%')
+                ->where('name', 'like', '%'.$this->search.'%')
+                ->orWhere('email', 'like', '%'.$this->search.'%')
             ))
             ->when($this->roleFilter, fn ($query) => $query->role($this->roleFilter))
             ->when($this->createdAtStart, fn ($query) => $query->where('created_at', '>=', $this->createdAtStart))
-            ->when($this->createdAtEnd, fn ($query) => $query->where('created_at', '<=', $this->createdAtEnd . ' 23:59:59'))
+            ->when($this->createdAtEnd, fn ($query) => $query->where('created_at', '<=', $this->createdAtEnd.' 23:59:59'))
             ->orderBy($this->sortField, $this->sortDirection);
     }
+
     public function export()
     {
         $users = $this->getUsersQuery()->get();
-        $filename = 'pending_verifications_export_' . now()->format('Ymd_His') . '.' . $this->exportFormat;
+        $filename = 'pending_verifications_export_'.now()->format('Ymd_His').'.'.$this->exportFormat;
 
         if ($this->exportFormat === 'json') {
             return response()->streamDownload(function () use ($users) {
@@ -163,6 +178,7 @@ public function getRoleStats()
     public function getUserDetails($userId)
     {
         $user = User::with(['enrollments.course', 'roles'])->findOrFail($userId);
+
         return [
             'name' => $user->name,
             'email' => $user->email,
@@ -187,14 +203,14 @@ public function getRoleStats()
     }
 
     public function render()
-{
-    $users = $this->getUsersQuery()->paginate($this->perPage);
-    $roleStats = $this->getRoleStats();
-    
-    return view('livewire.user-management.pending-verifications', [
-        'users' => $users,
-        'roles' => cache()->remember('user_roles', now()->addHours(24), fn () => User::getRoles()),
-        'roleStats' => $roleStats,
-    ]);
-}
+    {
+        $users = $this->getUsersQuery()->paginate($this->perPage);
+        $roleStats = $this->getRoleStats();
+
+        return view('livewire.user-management.pending-verifications', [
+            'users' => $users,
+            'roles' => cache()->remember('user_roles', now()->addHours(24), fn () => User::getRoles()),
+            'roleStats' => $roleStats,
+        ]);
+    }
 }

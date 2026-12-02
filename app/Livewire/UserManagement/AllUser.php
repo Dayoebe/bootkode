@@ -2,29 +2,38 @@
 
 namespace App\Livewire\UserManagement;
 
+use App\Livewire\Concerns\AuthorizesEnterpriseAbility;
 use App\Models\Core\User;
+use App\Services\Authorization\EnterpriseAccessMatrix;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Response;
+use Livewire\Attributes\Layout;
 use Livewire\Component;
 use Livewire\WithPagination;
-use Illuminate\Support\Facades\Gate;
-use Livewire\Attributes\Layout;
-use Illuminate\Support\Facades\Response;
 
 #[Layout('layouts.dashboard', ['title' => 'All Users', 'description' => 'Manage all users in the system', 'icon' => 'fas fa-users', 'active' => 'all-users'])]
 class AllUser extends Component
 {
+    use AuthorizesEnterpriseAbility;
     use WithPagination;
 
-    public function boot(): void
+    protected function enterpriseAbility(): string
     {
-        abort_unless(auth()->user()?->hasAnyRole([User::ROLE_SUPER_ADMIN, User::ROLE_ACADEMY_ADMIN]), 403);
+        return EnterpriseAccessMatrix::USER_ADMINISTRATION;
     }
 
     public $search = '';
+
     public $sortField = 'name';
+
     public $sortDirection = 'asc';
+
     public $perPage = 20;
+
     public $roleFilter = '';
+
     public $lastLoginStart = '';
+
     public $lastLoginEnd = '';
 
     protected $queryString = [
@@ -52,17 +61,17 @@ class AllUser extends Component
         return User::query()
             ->withCount('enrollments')
             ->withCount([
-                'enrollments as completed_enrollments_count' => fn($query) => $query->where('is_completed', true),
-                'enrollments as in_progress_enrollments_count' => fn($query) => $query->where('progress_percentage', '>', 0)->where('is_completed', false),
+                'enrollments as completed_enrollments_count' => fn ($query) => $query->where('is_completed', true),
+                'enrollments as in_progress_enrollments_count' => fn ($query) => $query->where('progress_percentage', '>', 0)->where('is_completed', false),
             ])
-            ->when($this->search, fn($query) => $query->where(
-                fn($q) => $q
-                    ->where('name', 'like', '%' . $this->search . '%')
-                    ->orWhere('email', 'like', '%' . $this->search . '%')
+            ->when($this->search, fn ($query) => $query->where(
+                fn ($q) => $q
+                    ->where('name', 'like', '%'.$this->search.'%')
+                    ->orWhere('email', 'like', '%'.$this->search.'%')
             ))
-            ->when($this->roleFilter, fn($query) => $query->role($this->roleFilter))
-            ->when($this->lastLoginStart, fn($query) => $query->where('last_login_at', '>=', $this->lastLoginStart))
-            ->when($this->lastLoginEnd, fn($query) => $query->where('last_login_at', '<=', $this->lastLoginEnd . ' 23:59:59'))
+            ->when($this->roleFilter, fn ($query) => $query->role($this->roleFilter))
+            ->when($this->lastLoginStart, fn ($query) => $query->where('last_login_at', '>=', $this->lastLoginStart))
+            ->when($this->lastLoginEnd, fn ($query) => $query->where('last_login_at', '<=', $this->lastLoginEnd.' 23:59:59'))
             ->orderBy($this->sortField, $this->sortDirection);
     }
 
@@ -78,7 +87,7 @@ class AllUser extends Component
     public function exportCsv()
     {
         $users = $this->getUsersQuery()->get();
-        $filename = 'users_export_' . now()->format('Ymd_His') . '.csv';
+        $filename = 'users_export_'.now()->format('Ymd_His').'.csv';
         $headers = [
             'Content-Type' => 'text/csv',
             'Content-Disposition' => "attachment; filename=\"$filename\"",
@@ -107,8 +116,9 @@ class AllUser extends Component
     public function getUserActivity($userId)
     {
         $user = User::findOrFail($userId);
+
         return [
-            'enrollments' => $user->enrollments()->with('course')->get()->map(fn($e) => [
+            'enrollments' => $user->enrollments()->with('course')->get()->map(fn ($e) => [
                 'course_title' => $e->course->title,
                 'progress' => $e->progress_percentage,
                 'completed' => $e->is_completed,
@@ -122,11 +132,11 @@ class AllUser extends Component
     {
         $roles = User::getRoles();
         $stats = [];
-        
+
         foreach ($roles as $role) {
             $stats[$role] = User::where('role', $role)->count();
         }
-        
+
         return $stats;
     }
 
@@ -134,7 +144,7 @@ class AllUser extends Component
     {
         $roles = User::getRoles();
         $roleStats = $this->getRoleStats();
-        
+
         return view('livewire.user-management.alluser', [
             'users' => $this->getUsersQuery()->paginate($this->perPage),
             'roles' => $roles,

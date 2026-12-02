@@ -2,51 +2,53 @@
 
 namespace App\Livewire\UserManagement;
 
+use App\Livewire\Concerns\AuthorizesEnterpriseAbility;
 use App\Models\Core\User;
-use Illuminate\Support\Facades\Log;
+use App\Services\Authorization\EnterpriseAccessMatrix;
+use Livewire\Attributes\Layout;
 use Livewire\Component;
 use Livewire\WithPagination;
 use Spatie\Activitylog\Models\Activity;
-use Livewire\Attributes\Layout;
 
 #[Layout('layouts.dashboard', [
     'title' => 'User Activity',
     'description' => 'View and manage user activity logs',
     'icon' => 'fas fa-history',
-    'active' => 'user.activity'
+    'active' => 'user.activity',
 ])]
 class UserActivity extends Component
 {
+    use AuthorizesEnterpriseAbility;
     use WithPagination;
 
+    protected function enterpriseAbility(): string
+    {
+        return EnterpriseAccessMatrix::ROLE_ADMINISTRATION;
+    }
+
     public $search = '';
+
     public $perPage = 10;
+
     public $userFilter = '';
+
     public $actionFilter = '';
 
     protected $queryString = [
         'search' => ['except' => ''],
         'perPage' => ['except' => 10],
         'userFilter' => ['except' => ''],
-        'actionFilter' => ['except' => '']
+        'actionFilter' => ['except' => ''],
     ];
-
-    public function mount()
-    {
-        // Ensure only super admins can access
-        if (!auth()->user()->hasRole('super_admin')) {
-            abort(403, 'Unauthorized');
-        }
-    }
 
     public function getActivitiesProperty()
     {
         return Activity::query()
             ->when($this->search, function ($query) {
-                $query->where('description', 'like', '%' . $this->search . '%')
+                $query->where('description', 'like', '%'.$this->search.'%')
                     ->orWhereHas('causer', function ($query) {
-                        $query->where('name', 'like', '%' . $this->search . '%')
-                            ->orWhere('email', 'like', '%' . $this->search . '%');
+                        $query->where('name', 'like', '%'.$this->search.'%')
+                            ->orWhere('email', 'like', '%'.$this->search.'%');
                     });
             })
             ->when($this->userFilter, function ($query) {
@@ -90,7 +92,7 @@ class UserActivity extends Component
         return view('livewire.user-management.user-activity', [
             'activities' => $this->activities,
             'users' => $this->getUsersForFilter(),
-            'actionTypes' => $this->getActionTypes()
+            'actionTypes' => $this->getActionTypes(),
         ]);
     }
 }

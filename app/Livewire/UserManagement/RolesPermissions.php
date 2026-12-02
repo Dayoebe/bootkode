@@ -2,45 +2,57 @@
 
 namespace App\Livewire\UserManagement;
 
+use App\Livewire\Concerns\AuthorizesEnterpriseAbility;
 use App\Models\Core\User;
-use Spatie\Permission\Models\Role;
-use Spatie\Permission\Models\Permission;
-use Livewire\Component;
-use Livewire\WithPagination;
-use Livewire\Attributes\Layout;
-use Illuminate\Support\Facades\Gate;
+use App\Services\Authorization\EnterpriseAccessMatrix;
 use Illuminate\Support\Facades\Response;
 use Illuminate\Validation\Rule;
+use Livewire\Attributes\Layout;
+use Livewire\Component;
+use Livewire\WithPagination;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 
 #[Layout('layouts.dashboard', ['title' => 'Roles & Permissions', 'description' => 'Manage user roles and permissions', 'icon' => 'fas fa-user-tag', 'active' => 'roles-permissions'])]
 class RolesPermissions extends Component
 {
+    use AuthorizesEnterpriseAbility;
     use WithPagination;
 
-    public $search = '';
-    public $sortField = 'name';
-    public $sortDirection = 'asc';
-    public $perPage = 20;
-    public $roleFilter = '';
-    public $selectedUsers = [];
-    public $selectedUserId = null;
-    public $selectedRoles = [];
-    public $exportFormat = 'csv';
-    public $bulkRoleAction = 'assign'; // 'assign' or 'remove'
-    public $bulkRole = '';
-    public $newRoleName = '';
-    public $newRolePermissions = [];
-    public $createdAtStart = '';
-    public $createdAtEnd = '';
-
-    public function mount()
+    protected function enterpriseAbility(): string
     {
-        // Rely on navigation link visibility; add gate for defense-in-depth
-        // if (!Gate::allows('manage-roles')) {
-        //     session()->flash('error', 'Unauthorized access to role management.');
-        //     $this->redirectRoute('dashboard');
-        // }
+        return EnterpriseAccessMatrix::ROLE_ADMINISTRATION;
     }
+
+    public $search = '';
+
+    public $sortField = 'name';
+
+    public $sortDirection = 'asc';
+
+    public $perPage = 20;
+
+    public $roleFilter = '';
+
+    public $selectedUsers = [];
+
+    public $selectedUserId = null;
+
+    public $selectedRoles = [];
+
+    public $exportFormat = 'csv';
+
+    public $bulkRoleAction = 'assign'; // 'assign' or 'remove'
+
+    public $bulkRole = '';
+
+    public $newRoleName = '';
+
+    public $newRolePermissions = [];
+
+    public $createdAtStart = '';
+
+    public $createdAtEnd = '';
 
     public function sortBy($field)
     {
@@ -64,7 +76,7 @@ class RolesPermissions extends Component
     {
         $user = User::findOrFail($this->selectedUserId);
         $user->syncRoles($this->selectedRoles);
-        $user->logCustomActivity("Roles updated to: " . implode(', ', $this->selectedRoles), ['by' => auth()->user()->name]);
+        $user->logCustomActivity('Roles updated to: '.implode(', ', $this->selectedRoles), ['by' => auth()->user()->name]);
         session()->flash('success', 'Roles updated successfully.');
         $this->reset(['selectedUserId', 'selectedRoles']);
         $this->dispatch('close-role-modal');
@@ -101,12 +113,13 @@ class RolesPermissions extends Component
     {
         if (empty($this->bulkRole)) {
             session()->flash('error', 'Select a role for bulk action.');
+
             return;
         }
 
         User::whereIn('id', $this->selectedUsers)
             ->where('id', '!=', 1) // Protect super admin ID 1
-            ->where(fn($query) => $query->whereNot('id', auth()->id())) // Prevent self-modification
+            ->where(fn ($query) => $query->whereNot('id', auth()->id())) // Prevent self-modification
             ->get()
             ->each(function ($user) {
                 if ($this->bulkRoleAction === 'assign') {
@@ -122,15 +135,14 @@ class RolesPermissions extends Component
         session()->flash('success', 'Bulk role action completed.');
     }
 
-
     public function export()
     {
         $users = $this->getUsersQuery()->get();
-        $filename = 'roles_permissions_export_' . now()->format('Ymd_His') . '.' . $this->exportFormat;
+        $filename = 'roles_permissions_export_'.now()->format('Ymd_His').'.'.$this->exportFormat;
 
         if ($this->exportFormat === 'json') {
             return response()->streamDownload(function () use ($users) {
-                echo json_encode($users->map(fn($user) => [
+                echo json_encode($users->map(fn ($user) => [
                     'name' => $user->name,
                     'email' => $user->email,
                     'roles' => $user->getRoleNames()->toArray(),
@@ -170,27 +182,27 @@ class RolesPermissions extends Component
             ->latest()
             ->take(10)
             ->get()
-            ->map(fn($log) => [
+            ->map(fn ($log) => [
                 'description' => $log->description,
                 'created_at' => $log->created_at->diffForHumans(),
             ]);
     }
+
     protected function getUsersQuery()
     {
         return User::query()
             ->whereNull('email_verified_at')
             ->with(['roles', 'enrollments'])
-            ->when($this->search, fn($query) => $query->where(
-                fn($q) => $q
-                    ->where('name', 'like', '%' . $this->search . '%')
-                    ->orWhere('email', 'like', '%' . $this->search . '%')
+            ->when($this->search, fn ($query) => $query->where(
+                fn ($q) => $q
+                    ->where('name', 'like', '%'.$this->search.'%')
+                    ->orWhere('email', 'like', '%'.$this->search.'%')
             ))
-            ->when($this->roleFilter, fn($query) => $query->role($this->roleFilter))
-            ->when($this->createdAtStart, fn($query) => $query->where('created_at', '>=', $this->createdAtStart))
-            ->when($this->createdAtEnd, fn($query) => $query->where('created_at', '<=', $this->createdAtEnd))
+            ->when($this->roleFilter, fn ($query) => $query->role($this->roleFilter))
+            ->when($this->createdAtStart, fn ($query) => $query->where('created_at', '>=', $this->createdAtStart))
+            ->when($this->createdAtEnd, fn ($query) => $query->where('created_at', '<=', $this->createdAtEnd))
             ->orderBy($this->sortField, $this->sortDirection);
     }
-
 
     public function bulkSendReminders()
     {
@@ -198,25 +210,27 @@ class RolesPermissions extends Component
             ->whereNull('email_verified_at')
             ->get()
             ->each(function ($user) {
-                $user->notify(new VerifyEmailNotification());
-                $user->logCustomActivity("Verification reminder sent via bulk action", ['by' => auth()->user()->name]);
+                $user->notify(new VerifyEmailNotification);
+                $user->logCustomActivity('Verification reminder sent via bulk action', ['by' => auth()->user()->name]);
             });
         $this->selectedUsers = [];
         session()->flash('success', 'Verification reminders sent successfully.');
     }
+
     public function getRoleStats()
     {
-        return cache()->remember('unverified_role_stats', now()->addMinutes(10), fn() => User::whereNull('email_verified_at')
+        return cache()->remember('unverified_role_stats', now()->addMinutes(10), fn () => User::whereNull('email_verified_at')
             ->select('role')
             ->groupBy('role')
             ->pluck('role')
-            ->mapWithKeys(fn($role) => [$role => User::whereNull('email_verified_at')->where('role', $role)->count()]));
+            ->mapWithKeys(fn ($role) => [$role => User::whereNull('email_verified_at')->where('role', $role)->count()]));
     }
+
     public function render()
     {
         return view('livewire.user-management.roles-permissions', [
             'users' => $this->getUsersQuery()->paginate($this->perPage),
-            'roles' => cache()->remember('user_roles', now()->addHours(24), fn() => User::getRoles()),
+            'roles' => cache()->remember('user_roles', now()->addHours(24), fn () => User::getRoles()),
             'allRoles' => Role::pluck('name')->toArray(),
             'allPermissions' => Permission::pluck('name')->toArray(),
         ]);

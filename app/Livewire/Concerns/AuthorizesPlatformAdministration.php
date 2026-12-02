@@ -2,6 +2,8 @@
 
 namespace App\Livewire\Concerns;
 
+use App\Services\Authorization\EnterpriseAccessMatrix;
+
 trait AuthorizesPlatformAdministration
 {
     public function bootAuthorizesPlatformAdministration(): void
@@ -11,6 +13,9 @@ trait AuthorizesPlatformAdministration
 
     protected function authorizePlatformAdministration(): void
     {
-        abort_unless(auth()->user()?->hasAnyRole(['super_admin', 'academy_admin']), 403);
+        app(EnterpriseAccessMatrix::class)->authorize(
+            auth()->user(),
+            EnterpriseAccessMatrix::PLATFORM_ADMINISTRATION,
+        );
     }
 }
