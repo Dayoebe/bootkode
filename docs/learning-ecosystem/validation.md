@@ -14,17 +14,20 @@ The working database is not a test target. All database tests for this slice use
 
 ## Browser reproduction
 
-`tests/Browser/learning-profile.mjs` is a repeatable authenticated Chrome check. It requires a local isolated server, synthetic learner/category fixtures and environment variables for URL, credentials, output directory and a temporary Playwright Core installation. It adds no application dependency. External fonts, analytics and MathJax requests are stubbed and service workers are blocked; these are outside this flow's acceptance scope. The private test router selected built Vite assets without changing the concurrently active developer Vite runtime.
+`tests/Browser/learning-profile.mjs` is a repeatable authenticated Chrome check. It creates unique learner/category fixtures itself through the guarded `seed-learning-journey.php` command, confirms each generated account identity in rendered metadata, and cleans its exact records in `finally`. The seed command refuses non-testing environments, databases without a `_test`/`_testing` suffix and manifests outside the system temporary directory. It adds no application dependency. External services are stubbed, local built or Vite assets are permitted, and service workers are blocked; those excluded integrations are outside this flow's acceptance scope.
 
-Example variables (supply actual synthetic credentials locally):
+Example variables:
 
 ```bash
+APP_ENV=testing SESSION_DRIVER=file php artisan serve --host=127.0.0.1 --port=8094
+
 PLAYWRIGHT_CORE_PATH=/tmp/bootkode-ecosystem-browser/node_modules/playwright-core \
 BROWSER_BASE_URL=http://127.0.0.1:8094 \
-BROWSER_LEARNER_EMAIL=... BROWSER_LEARNER_PASSWORD=... \
 BROWSER_OUTPUT_DIR=/tmp/bootkode-ecosystem-browser/evidence \
 node tests/Browser/learning-profile.mjs
 ```
+
+The HTTP acceptance server needs a persistent test-only session driver; Laravel's `array` session driver cannot preserve the CSRF session between browser requests.
 
 See `../verification.md` for the final browser result. Screenshots and machine-readable records are local artifacts, not proof of production, restored-data or full assistive-technology acceptance.
 
