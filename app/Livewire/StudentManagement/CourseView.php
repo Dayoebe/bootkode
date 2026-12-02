@@ -13,6 +13,9 @@ use App\Models\Learning\LessonProgress;
 use App\Models\Learning\Section;
 use App\Notifications\CourseCompletionCertificateReady;
 use App\Services\DirectMessagingService;
+use App\Services\Learning\CourseProgressProjection;
+use App\Services\Learning\CourseWorkspaceQuery;
+use App\Services\Learning\UpdateCourseProgress;
 use App\Services\OfflineLearningPackService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Auth;
@@ -250,31 +253,16 @@ class CourseView extends Component
 
     protected function getAllLessonIds()
     {
-        return $this->course->sections
-            ->flatMap->lessons
-            ->pluck('id')
-            ->values()
-            ->all();
+        return app(CourseWorkspaceQuery::class)->lessonIds($this->course);
     }
 
     protected function determineUnlockedSections()
     {
-        $this->unlockedSections = [];
-
-        foreach ($this->course->sections as $index => $section) {
-            if ($index === 0) {
-                // First section is always unlocked
-                $this->unlockedSections[] = $section->id;
-            } else {
-                // Check if previous section meets completion threshold
-                $previousSection = $this->course->sections[$index - 1];
-                $previousProgress = $this->calculateSectionProgress($previousSection);
-
-                if ($previousSection->lessons->isEmpty() || $previousProgress >= $this->sectionCompletionThreshold) {
-                    $this->unlockedSections[] = $section->id;
-                }
-            }
-        }
+        $this->unlockedSections = app(CourseProgressProjection::class)->unlockedSectionIds(
+            $this->course,
+            $this->completedLessons,
+            $this->sectionCompletionThreshold,
+        );
     }
 
     protected function setInitialLesson($preferredLesson = null)
@@ -313,84 +301,31 @@ class CourseView extends Component
 
     protected function findLessonInCourse($lessonId): ?array
     {
-        foreach ($this->course->sections as $section) {
-            $lesson = $section->lessons->firstWhere('id', (int) $lessonId);
-
-            if ($lesson) {
-                return [
-                    'lesson' => $lesson,
-                    'section' => $section,
-                ];
-            }
-        }
-
-        return null;
+        return app(CourseWorkspaceQuery::class)->lesson($this->course, (int) $lessonId);
     }
 
     protected function findFirstIncompleteAccessibleLesson(): ?array
     {
-        foreach ($this->course->sections as $section) {
-            if (! in_array($section->id, $this->unlockedSections, true)) {
-                continue;
-            }
-
-            foreach ($section->lessons as $lesson) {
-                if (! in_array($lesson->id, $this->completedLessons, true)) {
-                    return [
-                        'lesson' => $lesson,
-                        'section' => $section,
-                    ];
-                }
-            }
-        }
-
-        return null;
+        return app(CourseWorkspaceQuery::class)->firstAccessible(
+            $this->course,
+            $this->unlockedSections,
+            $this->completedLessons,
+        );
     }
 
     protected function findFirstAccessibleLesson(): ?array
     {
-        foreach ($this->course->sections as $section) {
-            if (! in_array($section->id, $this->unlockedSections, true)) {
-                continue;
-            }
-
-            $lesson = $section->lessons->first();
-
-            if ($lesson) {
-                return [
-                    'lesson' => $lesson,
-                    'section' => $section,
-                ];
-            }
-        }
-
-        return null;
+        return app(CourseWorkspaceQuery::class)->firstAccessible($this->course, $this->unlockedSections);
     }
 
     protected function getOrderedLessonMap()
     {
-        return $this->course->sections
-            ->flatMap(fn ($section) => $section->lessons->map(fn ($lesson) => [
-                'lesson' => $lesson,
-                'section' => $section,
-            ]))
-            ->values();
+        return app(CourseWorkspaceQuery::class)->orderedLessons($this->course);
     }
 
     protected function findAdjacentLesson(int $lessonId, string $direction = 'next'): ?array
     {
-        $orderedLessons = $this->getOrderedLessonMap();
-        $currentIndex = $orderedLessons->search(
-            fn ($item) => (int) $item['lesson']->id === $lessonId
-        );
-
-        if ($currentIndex === false) {
-            return null;
-        }
-
-        $targetIndex = $direction === 'previous' ? $currentIndex - 1 : $currentIndex + 1;
-
-        return $orderedLessons->get($targetIndex);
+        return app(CourseWorkspaceQuery::class)->adjacent($this->course, $lessonId, $direction);
     }
 
     protected function focusLesson(?Lesson $lesson, ?Section $section = null): void
@@ -673,53 +608,22 @@ class CourseView extends Component
 
     public function calculateSectionProgress($section)
     {
-        $totalLessons = $section->lessons->count();
-        if ($totalLessons === 0) {
-            return 0;
-        }
-
-        $completed = 0;
-        foreach ($section->lessons as $lesson) {
-            if (in_array($lesson->id, $this->completedLessons, true)) {
-                $completed++;
-            }
-        }
-
-        return round(($completed / $totalLessons) * 100);
+        return app(CourseProgressProjection::class)->sectionPercentage($section, $this->completedLessons);
     }
 
     public function calculateOverallProgress()
     {
-        $totalLessons = $this->getAllLessonIds();
-        $totalCount = count($totalLessons);
-        $completedCount = count($this->completedLessons);
-
-        return $totalCount > 0 ? round(($completedCount / $totalCount) * 100) : 0;
+        return app(CourseProgressProjection::class)->coursePercentage($this->course, $this->completedLessons);
     }
 
     private function updateCourseProgress()
     {
-        $progress = $this->calculateOverallProgress();
-
         try {
-            // Update user's course progress in CourseEnrollment
-            CourseEnrollment::where('course_id', $this->course->id)
-                ->where('user_id', Auth::id())
-                ->update([
-                    'progress_percentage' => $progress,
-                    'updated_at' => now(),
-                ]);
-
-            if (Schema::hasTable('course_user')) {
-                DB::table('course_user')
-                    ->where('course_id', $this->course->id)
-                    ->where('user_id', Auth::id())
-                    ->update([
-                        'progress' => $progress,
-                        'last_accessed_at' => now(),
-                        'updated_at' => now(),
-                    ]);
-            }
+            app(UpdateCourseProgress::class)->handle(
+                Auth::user(),
+                $this->course,
+                $this->calculateOverallProgress(),
+            );
         } catch (\Exception $e) {
             \Log::error('Error updating course progress: '.$e->getMessage());
         }
