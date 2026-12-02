@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Livewire\StudentManagement\CourseView as CourseViewComponent;
 use App\Livewire\StudentManagement\CourseView\LessonContentViewer;
 use App\Livewire\StudentManagement\CourseView\LessonToolsPanel;
 use App\Models\Core\User;
@@ -117,6 +118,23 @@ class CourseLearningWorkspaceTest extends TestCase
             ->assertOk()
             ->assertSee('Lessons are not available yet')
             ->assertDontSee('No lesson selected');
+    }
+
+    public function test_course_completion_stays_observable_before_the_learner_opens_their_certificate(): void
+    {
+        [$student, $course, $lesson] = $this->createEnrolledCourse();
+
+        Livewire::actingAs($student)
+            ->test(CourseViewComponent::class, ['course' => $course->slug])
+            ->call('completeCourseFromLesson', $lesson->id)
+            ->assertSet('completionSaved', true)
+            ->assertSee('Course completion saved')
+            ->assertSee('Open my certificates');
+
+        $this->assertDatabaseHas('certificates', [
+            'user_id' => $student->id,
+            'course_id' => $course->id,
+        ]);
     }
 
     public function test_lesson_and_course_documents_open_in_the_course_page_overlay(): void

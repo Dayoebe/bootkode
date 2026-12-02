@@ -111,7 +111,7 @@
             <livewire:student-management.course-view.lesson-content-viewer :lesson="$currentLesson"
                 :allLessons="$allLessons->toArray()" :completedLessons="$completedLessons"
                 :unlockedSections="$unlockedSections"
-                wire:key="content-{{ $currentLesson->id }}-{{ $progressVersion }}" />
+                wire:key="content-{{ $currentLesson->id }}" />
         @else
             <div class="rounded-lg border border-themed-primary bg-themed-secondary p-6 text-center shadow-sm sm:p-10">
                 <div class="mx-auto flex h-16 w-16 items-center justify-center rounded-lg border border-themed-secondary bg-themed-tertiary">

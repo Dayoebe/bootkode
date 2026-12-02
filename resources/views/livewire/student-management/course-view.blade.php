@@ -36,12 +36,22 @@
             localStorage.setItem('course-curriculum-collapsed', this.curriculumCollapsed.toString());
         }
     }"
+    x-on:complete-course-requested.window="$wire.completeCourseFromLesson($event.detail.lessonId)"
     x-on:close-course-nav.window="closeNav()"
     x-on:keydown.escape.window="if (navOpen) closeNav()"
     class="course-view-shell relative">
 
 
     <div class="relative space-y-6 md:space-y-8">
+        @if($completionSaved)
+            <div role="status" tabindex="-1" x-ref="completionStatus" x-init="$nextTick(() => $refs.completionStatus.focus())"
+                class="rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-5 text-themed-primary">
+                <h2 class="text-xl font-semibold">Course completion saved</h2>
+                <p class="mt-2 text-sm text-themed-secondary">Your certificate is ready in your private certificate library.</p>
+                <a href="{{ route('student.certificates.index') }}" class="bk-button bk-button-primary mt-4">Open my certificates</a>
+            </div>
+        @endif
+
         <livewire:student-management.course-view.course-progress-header :course="$course"
             :overallProgress="$overallProgress" :currentSection="$currentSection"
             :completedLessons="$completedLessons" :unlockedSections="$unlockedSections"

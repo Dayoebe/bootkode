@@ -14,31 +14,11 @@
     $assessmentCount = $hasAssessments
         ? ($lesson->relationLoaded('assessments') ? $lesson->assessments->count() : \App\Models\Assessment\Assessment::where('lesson_id', $lesson->id)->count())
         : 0;
-    $openPanels = [];
-
-    if ($hasAssessments && !$allAssessmentsPassed) {
-        $openPanels[] = 'assessments';
-    }
-
-    if ($lesson->video_url) {
-        $openPanels[] = 'video-content';
-    }
 @endphp
 
 <div
     @if($shouldPoll) wire:poll.15s.visible="pollAssessmentStatus" @endif
     wire:poll.30s="updateTimeSpent"
-    x-data="{
-        openPanels: @js($openPanels),
-        toggle(panel) {
-            this.openPanels = this.openPanels.includes(panel)
-                ? this.openPanels.filter(item => item !== panel)
-                : [...this.openPanels, panel];
-        },
-        isOpen(panel) {
-            return this.openPanels.includes(panel);
-        }
-    }"
     class="lesson-viewer">
     <!-- Transition Overlay -->
     @if($isTransitioning)
@@ -54,7 +34,7 @@
     <div class="overflow-hidden rounded-lg border border-themed-primary bg-themed-secondary p-3 shadow-sm transition-colors duration-300 sm:p-5 md:p-6">
         <div class="mb-4 border-b border-themed-secondary pb-4 sm:mb-6 sm:pb-6">
             <div>
-                <div class="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
+                <div class="flex flex-col gap-4 2xl:flex-row 2xl:items-start 2xl:justify-between">
                     <div class="max-w-3xl">
                         <div class="flex flex-wrap items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] sm:text-xs sm:tracking-[0.18em]">
                             <span class="rounded-full border border-themed-secondary bg-themed-secondary px-3 py-1 text-themed-secondary">
@@ -86,7 +66,7 @@
                             </p>
                         @endif
 
-                        <div class="mt-6 hidden gap-3 sm:grid-cols-2 xl:grid-cols-4 xl:grid">
+                        <div class="mt-6 hidden gap-3 xl:grid xl:grid-cols-2">
                             <div class="rounded-lg border border-themed-secondary bg-themed-tertiary p-4 shadow-sm">
                                 <p class="text-xs font-semibold uppercase tracking-[0.16em] text-themed-tertiary">Time Spent</p>
                                 <p class="mt-2 text-2xl font-semibold text-themed-primary">{{ $this->getFormattedTimeSpent() }}</p>
@@ -129,7 +109,7 @@
                         </div>
                     </div>
 
-                    <div class="hidden w-full xl:block xl:max-w-sm">
+                    <div class="hidden w-full 2xl:block 2xl:max-w-sm">
                         <div class="rounded-[1.75rem] border border-themed-secondary bg-themed-tertiary p-5 shadow-sm">
                             <p class="text-xs font-semibold uppercase tracking-[0.18em] text-themed-tertiary">Lesson Status</p>
 
@@ -294,16 +274,15 @@
 
             <!-- ASSESSMENTS SECTION -->
             @if ($hasAssessments)
-                <div class="mb-6">
-                    <button type="button"
-                        @click="toggle('assessments')"
-                        class="group flex w-full items-center justify-between rounded-lg border-2 border-brand bg-brand-ink   p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-sm dark:border-brand  ">
-                        <div class="flex items-center gap-4">
+                <details class="group/assessment mb-6" @if(!$allAssessmentsPassed) open @endif>
+                    <summary
+                        class="group flex min-w-0 w-full list-none items-center justify-between rounded-lg border-2 border-brand bg-brand-ink p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-sm dark:border-brand">
+                        <div class="flex min-w-0 items-center gap-4">
                             <div class="flex h-11 w-11 items-center justify-center rounded-lg bg-brand-ink   text-white shadow-sm">
                                 <i aria-hidden="true" class="fas fa-clipboard-check text-lg"></i>
                             </div>
-                            <div>
-                                <h3 class="text-lg font-semibold text-content dark:text-white">
+                            <div class="min-w-0">
+                                <h3 class="break-words text-lg font-semibold text-content dark:text-white">
                                     Assessment Required
                                     @if (!$allAssessmentsPassed)
                                         <span class="ml-2 inline-flex items-center rounded-full bg-red-600 px-2 py-1 text-xs font-medium text-white ">
@@ -334,35 +313,34 @@
                                 </div>
                             @endif
 
-                            <i aria-hidden="true" class="fas fa-chevron-down text-brand transition-transform duration-300 dark:text-brand"
-                                :class="{ 'rotate-180': isOpen('assessments') }"></i>
+                            <i aria-hidden="true" class="fas fa-chevron-down text-brand transition-transform duration-300 group-open/assessment:rotate-180 dark:text-brand"></i>
                         </div>
-                    </button>
+                    </summary>
 
-                    <div class="mt-3" x-show="isOpen('assessments')" x-transition.opacity.scale.origin.top>
+                    <div class="mt-3">
                         <div class="rounded-lg border border-brand bg-surface-muted p-1 shadow-inner dark:border-brand dark:bg-gray-900/50">
                             <livewire:student-management.course-view.student-assessment-taker :lesson="$lesson"
                                 wire:key="assessment-{{ $lesson->id }}" />
                         </div>
                     </div>
-                </div>
+                </details>
             @endif
 
             <!-- Documents -->
             @if ($lesson->hasDocuments() && count($lesson->getDocumentsArray()) > 0)
-                <div class="mb-6">
+                <div class="mb-6" x-data="{ panelOpen: false }">
                     <button type="button"
-                        @click="toggle('documents')"
+                        @click="panelOpen = !panelOpen"
                         class="group flex w-full items-center justify-between rounded-lg border border-line bg-surface-muted p-4 text-left transition hover:bg-surface-muted dark:border-gray-600 dark:bg-gray-700/50 dark:hover:bg-gray-700">
                         <h3 class="flex items-center text-lg font-semibold text-content dark:text-white">
                             <i aria-hidden="true" class="fas fa-file-alt mr-2 text-brand dark:text-brand"></i>
                             Course Materials
                         </h3>
                         <i aria-hidden="true" class="fas fa-chevron-down text-content-muted transition-transform duration-300 group-hover:text-content dark:text-content-muted dark:group-hover:text-white"
-                            :class="{ 'rotate-180': isOpen('documents') }"></i>
+                            :class="{ 'rotate-180': panelOpen }"></i>
                     </button>
 
-                    <div class="mt-3" x-show="isOpen('documents')" x-transition.opacity.scale.origin.top>
+                    <div class="mt-3" x-show="panelOpen" x-transition.opacity.scale.origin.top>
                         <div class="grid gap-3">
                             @foreach ($lesson->getDocumentsArray() as $documentIndex => $document)
                                 <div class="flex flex-col gap-4 rounded-lg border border-line bg-surface-muted p-4 transition-shadow duration-200  dark:border-gray-600 dark:bg-gray-700/50 sm:flex-row sm:items-center sm:justify-between">
@@ -401,19 +379,19 @@
 
             <!-- Video Content -->
             @if ($lesson->video_url)
-                <div class="mb-6">
+                <div class="mb-6" x-data="{ panelOpen: true }">
                     <button type="button"
-                        @click="toggle('video-content')"
+                        @click="panelOpen = !panelOpen"
                         class="group flex w-full items-center justify-between rounded-lg border border-line bg-surface-muted p-4 text-left transition hover:bg-surface-muted dark:border-gray-600 dark:bg-gray-700/50 dark:hover:bg-gray-700">
                         <h3 class="flex items-center text-lg font-semibold text-content dark:text-white">
                             <i aria-hidden="true" class="fas fa-video mr-2 text-red-600 dark:text-red-400"></i>
                             Video Lesson
                         </h3>
                         <i aria-hidden="true" class="fas fa-chevron-down text-content-muted transition-transform duration-300 group-hover:text-content dark:text-content-muted dark:group-hover:text-white"
-                            :class="{ 'rotate-180': isOpen('video-content') }"></i>
+                            :class="{ 'rotate-180': panelOpen }"></i>
                     </button>
 
-                    <div class="mt-3" x-show="isOpen('video-content')" x-transition.opacity.scale.origin.top>
+                    <div class="mt-3" x-show="panelOpen" x-transition.opacity.scale.origin.top>
                         <div class="overflow-hidden rounded-lg bg-black shadow-sm">
                             @if (str_contains($lesson->video_url, 'youtube.com') || str_contains($lesson->video_url, 'youtu.be'))
                                 @php
@@ -447,19 +425,19 @@
 
             <!-- Uploaded Videos -->
             @if ($lesson->hasVideo() && count($lesson->getVideosArray()) > 0)
-                <div class="mb-6">
+                <div class="mb-6" x-data="{ panelOpen: false }">
                     <button type="button"
-                        @click="toggle('uploaded-videos')"
+                        @click="panelOpen = !panelOpen"
                         class="group flex w-full items-center justify-between rounded-lg border border-line bg-surface-muted p-4 text-left transition hover:bg-surface-muted dark:border-gray-600 dark:bg-gray-700/50 dark:hover:bg-gray-700">
                         <h3 class="flex items-center text-lg font-semibold text-content dark:text-white">
                             <i aria-hidden="true" class="fas fa-film mr-2 text-brand dark:text-brand"></i>
                             Course Videos
                         </h3>
                         <i aria-hidden="true" class="fas fa-chevron-down text-content-muted transition-transform duration-300 group-hover:text-content dark:text-content-muted dark:group-hover:text-white"
-                            :class="{ 'rotate-180': isOpen('uploaded-videos') }"></i>
+                            :class="{ 'rotate-180': panelOpen }"></i>
                     </button>
 
-                    <div class="mt-3" x-show="isOpen('uploaded-videos')" x-transition.opacity.scale.origin.top>
+                    <div class="mt-3" x-show="panelOpen" x-transition.opacity.scale.origin.top>
                         <div class="grid gap-4">
                             @foreach ($lesson->getVideosArray() as $videoIndex => $video)
                                 <div class="rounded-lg border border-line bg-surface-muted p-3 shadow-sm transition-shadow duration-200  dark:border-gray-600 dark:bg-gray-700/50">
@@ -483,19 +461,19 @@
 
             <!-- Audio Content -->
             @if ($lesson->hasAudio() && count($lesson->getAudiosArray()) > 0)
-                <div class="mb-6">
+                <div class="mb-6" x-data="{ panelOpen: false }">
                     <button type="button"
-                        @click="toggle('audio-content')"
+                        @click="panelOpen = !panelOpen"
                         class="group flex w-full items-center justify-between rounded-lg border border-line bg-surface-muted p-4 text-left transition hover:bg-surface-muted dark:border-gray-600 dark:bg-gray-700/50 dark:hover:bg-gray-700">
                         <h3 class="flex items-center text-lg font-semibold text-content dark:text-white">
                             <i aria-hidden="true" class="fas fa-headphones mr-2 text-green-600 dark:text-green-400"></i>
                             Audio Content
                         </h3>
                         <i aria-hidden="true" class="fas fa-chevron-down text-content-muted transition-transform duration-300 group-hover:text-content dark:text-content-muted dark:group-hover:text-white"
-                            :class="{ 'rotate-180': isOpen('audio-content') }"></i>
+                            :class="{ 'rotate-180': panelOpen }"></i>
                     </button>
 
-                    <div class="mt-3" x-show="isOpen('audio-content')" x-transition.opacity.scale.origin.top>
+                    <div class="mt-3" x-show="panelOpen" x-transition.opacity.scale.origin.top>
                         <div class="space-y-3">
                             @foreach ($lesson->getAudiosArray() as $index => $audio)
                                 <div class="rounded-lg border border-line bg-surface-muted p-4 shadow-sm transition-shadow duration-200  dark:border-gray-600 dark:bg-gray-700/50">
@@ -539,19 +517,19 @@
 
             <!-- Images -->
             @if ($lesson->hasImage())
-                <div class="mb-6">
+                <div class="mb-6" x-data="{ panelOpen: false }">
                     <button type="button"
-                        @click="toggle('images-content')"
+                        @click="panelOpen = !panelOpen"
                         class="group flex w-full items-center justify-between rounded-lg border border-line bg-surface-muted p-4 text-left transition hover:bg-surface-muted dark:border-gray-600 dark:bg-gray-700/50 dark:hover:bg-gray-700">
                         <h3 class="flex items-center text-lg font-semibold text-content dark:text-white">
                             <i aria-hidden="true" class="fas fa-images mr-2 text-pink-600 dark:text-pink-400"></i>
                             Lesson Images
                         </h3>
                         <i aria-hidden="true" class="fas fa-chevron-down text-content-muted transition-transform duration-300 group-hover:text-content dark:text-content-muted dark:group-hover:text-white"
-                            :class="{ 'rotate-180': isOpen('images-content') }"></i>
+                            :class="{ 'rotate-180': panelOpen }"></i>
                     </button>
 
-                    <div class="mt-3" x-show="isOpen('images-content')" x-transition.opacity.scale.origin.top>
+                    <div class="mt-3" x-show="panelOpen" x-transition.opacity.scale.origin.top>
                         @if ($lesson->image_path)
                             <div class="mb-4">
                                 <img src="{{ route('files.content', ['lesson-main-image', $lesson->id, 0]) }}" alt="Lesson image"
@@ -580,19 +558,19 @@
 
             <!-- External Links -->
             @if ($lesson->hasExternalLinks() && count($lesson->getExternalLinksArray()) > 0)
-                <div class="mb-6">
+                <div class="mb-6" x-data="{ panelOpen: false }">
                     <button type="button"
-                        @click="toggle('external-links')"
+                        @click="panelOpen = !panelOpen"
                         class="group flex w-full items-center justify-between rounded-lg border border-line bg-surface-muted p-4 text-left transition hover:bg-surface-muted dark:border-gray-600 dark:bg-gray-700/50 dark:hover:bg-gray-700">
                         <h3 class="flex items-center text-lg font-semibold text-content dark:text-white">
                             <i aria-hidden="true" class="fas fa-external-link-alt mr-2 text-orange-600 dark:text-orange-400"></i>
                             Additional Resources
                         </h3>
                         <i aria-hidden="true" class="fas fa-chevron-down text-content-muted transition-transform duration-300 group-hover:text-content dark:text-content-muted dark:group-hover:text-white"
-                            :class="{ 'rotate-180': isOpen('external-links') }"></i>
+                            :class="{ 'rotate-180': panelOpen }"></i>
                     </button>
 
-                    <div class="mt-3" x-show="isOpen('external-links')" x-transition.opacity.scale.origin.top>
+                    <div class="mt-3" x-show="panelOpen" x-transition.opacity.scale.origin.top>
                         <div class="space-y-2">
                             @foreach ($lesson->getExternalLinksArray() as $link)
                                 <a href="{{ $link['url'] }}" target="_blank" rel="noopener noreferrer"
@@ -697,11 +675,11 @@
 
             <div class="flex flex-col gap-3 sm:flex-row xl:flex-col xl:justify-end">
                 @if ($previousLesson)
-                    <button type="button" wire:click="goToPreviousLesson" wire:loading.attr="disabled" wire:target="goToPreviousLesson"
+                    <a href="{{ route('course.view', ['course' => $lesson->section->course->slug, 'lesson' => is_object($previousLesson) ? $previousLesson->id : $previousLesson['id']]) }}" wire:navigate
                         class="inline-flex w-full min-w-0 items-center justify-center gap-2 rounded-lg border border-themed-secondary bg-themed-tertiary px-5 py-3 text-sm font-semibold text-themed-primary shadow-sm transition hover:-translate-y-0.5 hover:bg-themed-secondary sm:min-w-[14rem]">
                         <i aria-hidden="true" class="fas fa-arrow-left"></i>
                         Previous Lesson
-                    </button>
+                    </a>
                 @else
                     <div class="inline-flex w-full min-w-0 items-center justify-center gap-2 rounded-lg border border-themed-secondary bg-themed-secondary px-5 py-3 text-sm font-medium text-themed-secondary sm:min-w-[14rem]">
                         <i aria-hidden="true" class="fas fa-book-open"></i>
@@ -711,12 +689,21 @@
 
                 @if ($nextLesson)
                     @if ($this->canProceedToNext())
-                        <button type="button" wire:click="goToNextLesson" wire:loading.attr="disabled" wire:target="goToNextLesson"
-                            class="inline-flex w-full min-w-0 items-center justify-center gap-2 rounded-lg px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:-translate-y-0.5 sm:min-w-[14rem]"
-                            style="background: rgb(var(--bk-action)); color: rgb(var(--bk-action-text));">
-                            Next Lesson
-                            <i aria-hidden="true" class="fas fa-arrow-right"></i>
-                        </button>
+                        @if($isCompleted)
+                            <a href="{{ route('course.view', ['course' => $lesson->section->course->slug, 'lesson' => is_object($nextLesson) ? $nextLesson->id : $nextLesson['id']]) }}" wire:navigate
+                                class="inline-flex w-full min-w-0 items-center justify-center gap-2 rounded-lg px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:-translate-y-0.5 sm:min-w-[14rem]"
+                                style="background: rgb(var(--bk-action)); color: rgb(var(--bk-action-text));">
+                                Next Lesson
+                                <i aria-hidden="true" class="fas fa-arrow-right"></i>
+                            </a>
+                        @else
+                            <button type="button" wire:click="$parent.advanceToNextLesson({{ $lesson->id }})" wire:loading.attr="disabled" wire:target="advanceToNextLesson"
+                                class="inline-flex w-full min-w-0 items-center justify-center gap-2 rounded-lg px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:-translate-y-0.5 sm:min-w-[14rem]"
+                                style="background: rgb(var(--bk-action)); color: rgb(var(--bk-action-text));">
+                                Next Lesson
+                                <i aria-hidden="true" class="fas fa-arrow-right"></i>
+                            </button>
+                        @endif
                     @else
                         <div class="inline-flex w-full min-w-0 items-center justify-center gap-2 rounded-lg bg-red-600 px-5 py-3 text-sm font-semibold text-white opacity-85 sm:min-w-[14rem]">
                             <i aria-hidden="true" class="fas fa-clipboard-check"></i>
@@ -724,7 +711,7 @@
                         </div>
                     @endif
                 @else
-                    <button type="button" wire:click="completeCourse" wire:loading.attr="disabled" wire:target="completeCourse"
+                    <button type="button" x-on:click="$dispatch('complete-course-requested', { lessonId: {{ $lesson->id }} })"
                         class="inline-flex w-full min-w-0 items-center justify-center gap-2 rounded-lg bg-emerald-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-emerald-700 sm:min-w-[14rem] {{ !$this->canProceedToNext() ? 'cursor-not-allowed opacity-50' : '' }}"
                         @if (!$this->canProceedToNext()) disabled @endif>
                         <i aria-hidden="true" class="fas fa-trophy"></i>

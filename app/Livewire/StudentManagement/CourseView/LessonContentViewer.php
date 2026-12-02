@@ -369,7 +369,8 @@ class LessonContentViewer extends Component
             $this->isTransitioning = true;
             $lessonId = is_object($prevLesson) ? $prevLesson->id : $prevLesson['id'];
 
-            $this->dispatch('lesson-selected', lessonId: $lessonId);
+            $this->dispatch('lesson-selected', lessonId: $lessonId)
+                ->to('student-management.course-view');
         }
     }
 
@@ -390,7 +391,8 @@ class LessonContentViewer extends Component
 
         $nextLesson = $this->allLessons[$this->currentIndex + 1] ?? null;
         if ($nextLesson) {
-            $this->dispatch('advance-to-next-lesson', lessonId: $this->lesson->id);
+            $this->dispatch('advance-to-next-lesson', lessonId: $this->lesson->id)
+                ->to('student-management.course-view');
         }
     }
 

@@ -71,6 +71,9 @@ class CourseView extends Component
 
     public bool $shouldCelebrate = false;
 
+    #[\Livewire\Attributes\Locked]
+    public bool $completionSaved = false;
+
     public int $progressVersion = 0;
 
     public int $offlineStorageLimitMb = 500;
@@ -575,9 +578,12 @@ class CourseView extends Component
             return;
         }
 
-        $this->focusLesson($nextLessonData['lesson'], $nextLessonData['section']);
         $this->rememberLastViewedLesson($nextLessonData['lesson']);
-        $this->dispatch('progress-updated');
+
+        return $this->redirectRoute('course.view', [
+            'course' => $this->course->slug,
+            'lesson' => $nextLessonData['lesson']->id,
+        ], navigate: true);
     }
 
     #[On('complete-course-from-lesson')]
@@ -612,9 +618,7 @@ class CourseView extends Component
             return;
         }
 
-        session()->flash('success', 'Course completed. Opening your certificates.');
-
-        return $this->redirectRoute('student.certificates.index', navigate: true);
+        $this->completionSaved = true;
     }
 
     protected function getSectionIndex($sectionId)
